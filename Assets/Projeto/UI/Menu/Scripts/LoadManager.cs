@@ -1,3 +1,4 @@
+
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -7,16 +8,16 @@ using UnityEngine.Video;
 
 public class LoadManager : MonoBehaviour
 {
+    
     [SerializeField] private string cenaCarregar;
-    [SerializeField] private VideoPlayer videoPlayer;
 
-    private AsyncOperation carregamento;
+    [SerializeField] private VideoPlayer videoPlayer;
 
     private bool videoFim = false;
     private bool progressFim = false;
+    private bool notificouConclusao = false;
 
     private ProgressBar progressBar;
-
 
     private void Start()
     {
@@ -24,9 +25,7 @@ public class LoadManager : MonoBehaviour
 
         if (uiDocument == null)
         {
-            Debug.LogError(
-                "ERRO: UIDocument não está no mesmo GameObject que o LoadManager."
-            );
+            Debug.LogError("UIDocument não encontrado!");
             return;
         }
 
@@ -36,17 +35,13 @@ public class LoadManager : MonoBehaviour
 
         if (progressBar == null)
         {
-            Debug.LogError(
-                "ERRO: ProgressBar não encontrada. Confira se o Name é exatamente 'Barra'."
-            );
+            Debug.LogError("ProgressBar 'Barra' não encontrada!");
             return;
         }
 
         if (videoPlayer == null)
         {
-            Debug.LogError(
-                "ERRO: VideoPlayer está NULL no LoadManager."
-            );
+            Debug.LogError("VideoPlayer não configurado!");
             return;
         }
 
@@ -54,42 +49,73 @@ public class LoadManager : MonoBehaviour
 
         videoPlayer.loopPointReached += VideoFim;
 
+        videoPlayer.Play();
+
         StartCoroutine(CarregarCena());
     }
+
     private IEnumerator CarregarCena()
     {
         float tempoDecorrido = 0f;
+
         float duracaoEstimada = (float)videoPlayer.length;
-        if (duracaoEstimada <= 0f) duracaoEstimada = 4f;
+
+        if (duracaoEstimada <= 0f)
+            duracaoEstimada = 4f;
 
         while (tempoDecorrido < duracaoEstimada && !videoFim)
         {
             tempoDecorrido += Time.deltaTime;
-            float progresso = Mathf.Clamp01(tempoDecorrido / duracaoEstimada) * 100f;
+
+            float progresso =
+                Mathf.Clamp01(tempoDecorrido / duracaoEstimada) * 100f;
+
             progressBar.value = progresso;
+
             yield return null;
         }
 
         progressFim = true;
+
         progressBar.value = 100f;
 
         VerificarFim();
     }
+
     private void VideoFim(VideoPlayer player)
     {
         videoFim = true;
 
         VerificarFim();
     }
+
     private void VerificarFim()
     {
-        if (progressFim && videoFim)
+        if (!videoFim || !progressFim || notificouConclusao)
+            return;
+
+        notificouConclusao = true;
+
+     
+        if (NetworkManager.Singleton != null &&
+            NetworkManager.Singleton.IsListening)
         {
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+            if (LobbyManager.Singleton == null)
             {
-                NetworkManager.Singleton.SceneManager.LoadScene(cenaCarregar, LoadSceneMode.Single);
+                Debug.LogError("LobbyManager não encontrado!");
+
+                notificouConclusao = false;
+                return;
             }
-            else if (NetworkManager.Singleton == null)
+
+           
+            LobbyManager.Singleton.InformarCarregamentoLocalConcluido();
+
+            Debug.Log("Jogador terminou a tela de carregamento.");
+        }
+        else
+        {
+            if (!string.IsNullOrEmpty(cenaCarregar))
             {
                 SceneManager.LoadScene(cenaCarregar);
             }

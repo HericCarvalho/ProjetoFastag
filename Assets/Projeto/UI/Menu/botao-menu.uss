@@ -1082,3 +1082,81 @@
     -unity-text-align: middle-center;
     -unity-background-image-tint-color: rgb(0, 255, 0);
 }
+
+.botao-pronto {
+    -unity-text-align: middle-center;
+    position: absolute;
+    top: 132px;
+    left: 90px;
+    background-image: url("project://database/Assets/Projeto/Assets/Esther/FAST_TAG_UI_SVG/Gameplay/Gameplay_BotaoDeOpcao4_Desativado.svg?fileID=7388822144124034973&guid=18b97aa718aa9be4d997f8c63cb95370&type=3#Gameplay_BotaoDeOpcao4_Desativado");
+    color: rgb(104, 255, 95);
+    -unity-font-style: bold;
+    font-size: 14px;
+}
+
+.selecionar-mapa {
+    border-left-color: rgba(149, 149, 149, 0);
+    border-right-color: rgba(149, 149, 149, 0);
+    border-top-color: rgba(149, 149, 149, 0);
+    border-bottom-color: rgba(149, 149, 149, 0);
+    background-image: url("project://database/Assets/Projeto/Assets/Esther/FAST_TAG_UI_SVG/Gameplay/Gameplay_BotaoDeOpcao4_Desativado.svg?fileID=7388822144124034973&guid=18b97aa718aa9be4d997f8c63cb95370&type=3#Gameplay_BotaoDeOpcao4_Desativado");
+    width: 400px;
+    height: 100px;
+    align-self: flex-end;
+    left: -275px;
+    top: -209px;
+    background-color: rgba(188, 188, 188, 0);
+    font-size: 37px;
+    color: rgb(104, 255, 95);
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(104, 255, 95);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Projeto/Assets/Torres/fONTS/TT%20Octosquares%20Trial%20Regular.ttf?fileID=12800000&guid=423adaa323f67814e991ab9b49550be4&type=3#TT Octosquares Trial Regular");
+}
+
+.selecionar-mapa:hover {
+    border-left-color: rgba(149, 149, 149, 0);
+    border-right-color: rgba(149, 149, 149, 0);
+    border-top-color: rgba(149, 149, 149, 0);
+    border-bottom-color: rgba(149, 149, 149, 0);
+    background-image: url("project://database/Assets/Projeto/Assets/Esther/FAST_TAG_UI_SVG/Gameplay/Gameplay_BotaoDeOpcao4_Desativado.svg?fileID=7388822144124034973&guid=18b97aa718aa9be4d997f8c63cb95370&type=3#Gameplay_BotaoDeOpcao4_Desativado");
+    width: 400px;
+    height: 100px;
+    align-self: flex-end;
+    left: -275px;
+    top: -209px;
+    background-color: rgba(188, 188, 188, 0);
+    font-size: 37px;
+    color: rgb(104, 255, 95);
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(104, 255, 95);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Projeto/Assets/Torres/fONTS/TT%20Octosquares%20Trial%20Regular.ttf?fileID=12800000&guid=423adaa323f67814e991ab9b49550be4&type=3#TT Octosquares Trial Regular");
+    scale: 1.15 1.15;
+    transition-duration: 0.3s;
+    transition-timing-function: ease-in-out;
+}
+
+.selecionar-mapa:active {
+    border-left-color: rgba(149, 149, 149, 0);
+    border-right-color: rgba(149, 149, 149, 0);
+    border-top-color: rgba(149, 149, 149, 0);
+    border-bottom-color: rgba(149, 149, 149, 0);
+    background-image: url("project://database/Assets/Projeto/Assets/Esther/FAST_TAG_UI_SVG/Gameplay/Gameplay_BotaoDeOpcao4_Desativado.svg?fileID=7388822144124034973&guid=18b97aa718aa9be4d997f8c63cb95370&type=3#Gameplay_BotaoDeOpcao4_Desativado");
+    width: 400px;
+    height: 100px;
+    align-self: flex-end;
+    left: -275px;
+    top: -209px;
+    background-color: rgba(188, 188, 188, 0);
+    font-size: 37px;
+    color: rgb(104, 255, 95);
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(104, 255, 95);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Projeto/Assets/Torres/fONTS/TT%20Octosquares%20Trial%20Regular.ttf?fileID=12800000&guid=423adaa323f67814e991ab9b49550be4&type=3#TT Octosquares Trial Regular");
+    scale: 1.05 1.05;
+}

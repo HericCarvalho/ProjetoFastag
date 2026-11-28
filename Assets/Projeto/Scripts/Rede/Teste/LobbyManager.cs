@@ -18,6 +18,19 @@ public class LobbyManager : NetworkBehaviour
     [Header("Sprites dos personagens")]
     [SerializeField] public Sprite[] spritesPersonagens;
 
+    [Header("Seleção de Mapas")]
+    [SerializeField] private string[] cenasDisponiveis =
+    {
+        "Cadeia_Dentro",
+        "Reformatorio"
+    };
+    private int indiceMapaSelecionado = 0;
+    private string cenaSelecionada;
+    public string CenaMapaSelecionada => cenaSelecionada;
+    private HashSet<ulong> jogadoresProntosLoad = new HashSet<ulong>();
+    private bool mapaJaFoiCarregado = false;
+    private bool telaLoadSincronizada = false;
+
     [Header("Configuração das rodadas")]
     [SerializeField, Min(1)] private int duracaoRodadaNormal = 90;
     [SerializeField, Min(1)] private int duracaoRodadaFinal = 60;
@@ -91,6 +104,16 @@ public class LobbyManager : NetworkBehaviour
         slotsJogadores = new NetworkList<DadosJogador>();
 
         DontDestroyOnLoad(gameObject);
+        
+        if (cenasDisponiveis != null && cenasDisponiveis.Length > 0)
+        {
+            indiceMapaSelecionado = 0;
+            cenaSelecionada = cenasDisponiveis[0];
+        }
+        else
+        {
+            Debug.LogError("Nenhum mapa foi encontrado");
+        }
     }
 
     public override void OnNetworkSpawn()
@@ -212,6 +235,9 @@ public class LobbyManager : NetworkBehaviour
                 break;
             }
         }
+        jogadoresProntosLoad.Remove(clientId);
+
+        VerificarTodosProntosParaJogar();
 
         if (rodadaEmAndamento)
             VerificarVitimasRestantes();
@@ -443,6 +469,11 @@ public class LobbyManager : NetworkBehaviour
         pontosMal = 0;
         pontosBem = 0;
         partidaFinalizada = false;
+        
+        jogadoresProntosLoad.Clear();
+
+        telaLoadSincronizada = false;
+        mapaJaFoiCarregado = false;
 
         NetworkManager.Singleton.SceneManager.LoadScene("LoadScene", UnityEngine.SceneManagement.LoadSceneMode.Single);
     }
@@ -861,14 +892,109 @@ public class LobbyManager : NetworkBehaviour
                 objeto.Despawn(true);
         }
     }
-    private void OnSceneLoadEventCompleted(string sceneName, UnityEngine.SceneManagement.LoadSceneMode loadSceneMode, System.Collections.Generic.List<ulong> clientsCompleted, System.Collections.Generic.List<ulong> clientsTimedOut)
+    private void OnSceneLoadEventCompleted(string sceneName, UnityEngine.SceneManagement.LoadSceneMode loadSceneMode, List<ulong> clientsCompleted,List<ulong> clientsTimedOut)
     {
-        if (!IsServer) return;
+        if (!IsServer)
+            return;
 
-        if (sceneName == "Cadeia_Dentro")
+        
+        if (sceneName == "LoadScene")
+        {
+            telaLoadSincronizada = true;
+
+            VerificarTodosProntosParaJogar();
+        }
+
+    
+        else if (sceneName == cenaSelecionada)
         {
             StartCoroutine(AtrasarExibicaoHUD());
         }
+    }
+    private IEnumerator CarregarMapaSelecionado()
+    {
+        
+        yield return null;
+
+        if (!IsServer || NetworkManager.Singleton == null)
+            yield break;
+
+        if (string.IsNullOrEmpty(cenaSelecionada))
+        {
+            Debug.LogError("Nenhum mapa foi selecionado!");
+            mapaJaFoiCarregado = false;
+            yield break;
+        }
+
+        Debug.Log($"Todos terminaram o carregamento. Indo para: {cenaSelecionada}");
+
+        var status = NetworkManager.Singleton.SceneManager.LoadScene(
+            cenaSelecionada,
+            UnityEngine.SceneManagement.LoadSceneMode.Single
+        );
+
+        if (status != SceneEventProgressStatus.Started)
+        {
+            Debug.LogError($"Falha ao carregar o mapa: {status}");
+            mapaJaFoiCarregado = false;
+        }
+    }
+    public void InformarCarregamentoLocalConcluido()
+    {
+        if (!IsSpawned || NetworkManager.Singleton == null)
+            return;
+
+        
+        if (IsServer)
+        {
+            RegistrarJogadorPronto(NetworkManager.Singleton.LocalClientId);
+        }
+        else
+        {
+            
+            InformarCarregamentoProntoServerRpc();
+        }
+    }
+
+    [Rpc(SendTo.Server)]
+    private void InformarCarregamentoProntoServerRpc(
+        RpcParams rpcParams = default)
+    {
+        ulong clientId = rpcParams.Receive.SenderClientId;
+
+        RegistrarJogadorPronto(clientId);
+    }
+
+    private void RegistrarJogadorPronto(ulong clientId)
+    {
+        if (!IsServer || NetworkManager.Singleton == null)
+            return;
+
+        if (!NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId))
+            return;
+
+        jogadoresProntosLoad.Add(clientId);
+
+        VerificarTodosProntosParaJogar();
+    }
+
+    private void VerificarTodosProntosParaJogar()
+    {
+        if (!IsServer ||
+            !telaLoadSincronizada ||
+            mapaJaFoiCarregado ||
+            NetworkManager.Singleton == null)
+            return;
+
+        foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
+        {
+            if (!jogadoresProntosLoad.Contains(clientId))
+                return;
+        }
+
+        mapaJaFoiCarregado = true;
+
+        StartCoroutine(CarregarMapaSelecionado());
     }
 
     private IEnumerator AtrasarExibicaoHUD()
@@ -974,5 +1100,40 @@ public class LobbyManager : NetworkBehaviour
     {
         UnityEngine.Cursor.lockState = UnityEngine.CursorLockMode.Locked;
         UnityEngine.Cursor.visible = false;
+    }
+
+    public bool SelecionarMapa(int indice)
+    {
+        if (NetworkManager.Singleton == null ||
+            !NetworkManager.Singleton.IsListening ||
+            !IsServer ||
+            !NetworkManager.Singleton.IsHost)
+        {
+            Debug.LogWarning("Somente o host pode selecionar mapas!");
+            return false;
+        }
+
+        if (cenasDisponiveis == null ||
+            indice < 0 ||
+            indice >= cenasDisponiveis.Length)
+        {
+            Debug.LogWarning("Índice de mapa inválido!");
+            return false;
+        }
+
+        string novaCena = cenasDisponiveis[indice];
+
+        if (string.IsNullOrWhiteSpace(novaCena))
+        {
+            Debug.LogWarning("O nome da cena está vazio!");
+            return false;
+        }
+
+        indiceMapaSelecionado = indice;
+        cenaSelecionada = novaCena;
+
+        Debug.Log($"Mapa selecionado pelo host: {cenaSelecionada}");
+
+        return true;
     }
 }

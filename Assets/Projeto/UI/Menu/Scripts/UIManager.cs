@@ -67,6 +67,10 @@ public class UIManager : MonoBehaviour
     private Button Config4;
     private Button menuVitoria;
     private Button lobbyVitoria;
+    private Button Selecionar;
+    private Button Selecionar2;
+
+    private int indiceMapaExibido = 0;
     
 
     [SerializeField] private SoundData clickSound;
@@ -212,7 +216,24 @@ public class UIManager : MonoBehaviour
         Config4 = root.Q<Button>("config4");
         menuVitoria = root.Q<Button>("BotaoMenuPrincipal");
         lobbyVitoria = root.Q<Button>("BotaoVoltarLobby");
+        Selecionar = root.Q<Button>("selecionar");
+        Selecionar2 = root.Q<Button>("selecionar2");
 
+
+        if (Selecionar != null)
+        {
+            
+            Selecionar.userData = 0;
+
+            Selecionar.RegisterCallback<ClickEvent>(EscolherMapa);
+        }
+        if (Selecionar2 != null)
+        {
+
+            Selecionar2.userData = 1;
+
+            Selecionar2.RegisterCallback<ClickEvent>(EscolherMapa);
+        }
 
         // =====================================================
         // EVENTOS DOS BOTÕES
@@ -245,6 +266,7 @@ public class UIManager : MonoBehaviour
         Conf?.RegisterCallback<ClickEvent>(AbrirConfig);
         Mapa?.RegisterCallback<ClickEvent>(AbrirMapa);
         Voltar?.RegisterCallback<ClickEvent>(VoltarLobby);
+        
 
 
         //botoões saida
@@ -287,6 +309,8 @@ public class UIManager : MonoBehaviour
         Conf?.RegisterCallback<ClickEvent>(TocarSomBotao);
         Mapa?.RegisterCallback<ClickEvent>(TocarSomBotao);
         Voltar?.RegisterCallback<ClickEvent>(TocarSomBotao);
+        Selecionar?.RegisterCallback<ClickEvent>(TocarSomBotao);
+        Selecionar2?.RegisterCallback<ClickEvent>(TocarSomBotao);
 
         sair2?.RegisterCallback<ClickEvent>(TocarSomBotao);
         sair3?.RegisterCallback<ClickEvent>(TocarSomBotao);
@@ -337,6 +361,8 @@ public class UIManager : MonoBehaviour
         Conf?.UnregisterCallback<ClickEvent>(AbrirConfig);
         Mapa?.UnregisterCallback<ClickEvent>(AbrirMapa);
         Voltar?.UnregisterCallback<ClickEvent>(VoltarLobby);
+        Selecionar?.UnregisterCallback<ClickEvent>(EscolherMapa);
+        Selecionar2?.UnregisterCallback<ClickEvent>(EscolherMapa);
 
         sair2?.UnregisterCallback<ClickEvent>(VoltarTela);
         sair3?.UnregisterCallback<ClickEvent>(VoltarTela);
@@ -376,6 +402,8 @@ public class UIManager : MonoBehaviour
         Conf?.UnregisterCallback<ClickEvent>(TocarSomBotao);
         Mapa?.UnregisterCallback<ClickEvent>(TocarSomBotao);
         Voltar?.UnregisterCallback<ClickEvent>(TocarSomBotao);
+        Selecionar?.UnregisterCallback<ClickEvent>(TocarSomBotao);
+        Selecionar2?.UnregisterCallback<ClickEvent>(TocarSomBotao);
 
         sair2?.UnregisterCallback<ClickEvent>(TocarSomBotao);
         sair3?.UnregisterCallback<ClickEvent>(TocarSomBotao);
@@ -574,6 +602,7 @@ public class UIManager : MonoBehaviour
 
     private void AbrirMapa(ClickEvent evt)
     {
+        AtualizarPermissaoSelecaoMapa();
         MostrarSubTela(telaMapa);
     }
 
@@ -630,14 +659,14 @@ public class UIManager : MonoBehaviour
 
     private void ManterViewportAtivo()
     {
-        // Tela que ocupa toda a área disponível
+        
         if (telaFullScreen != null)
         {
             telaFullScreen.SetEnabled(true);
             telaFullScreen.style.display = DisplayStyle.Flex;
         }
 
-        // Área de interface 16:9
+        
         if (tela16x9 != null)
         {
             tela16x9.SetEnabled(true);
@@ -645,6 +674,58 @@ public class UIManager : MonoBehaviour
         }
     }
 
+    private void EscolherMapa(ClickEvent evt)
+    {
+        if (NetworkManager.Singleton == null ||
+            !NetworkManager.Singleton.IsHost)
+            return;
+
+        if (LobbyManager.Singleton == null)
+            return;
+
+        Button botao = evt.currentTarget as Button;
+
+        if (botao == null)
+            return;
+
+        int indice = (int)botao.userData;
+
+        bool sucesso = LobbyManager.Singleton.SelecionarMapa(indice);
+
+        if (sucesso)
+        {
+            Debug.Log($"Mapa selecionado: índice {indice}");
+
+            MostrarSubTela(telaPrincipal);
+        }
+    }
+
+    public void DefinirMapaExibido(int indice)
+    {
+        indiceMapaExibido = indice;
+    }
+
+    private void AtualizarPermissaoSelecaoMapa()
+    {
+        bool ehHost =
+            NetworkManager.Singleton != null &&
+            NetworkManager.Singleton.IsHost;
+
+        if (Selecionar != null)
+        {
+            Selecionar.style.display =
+                ehHost ? DisplayStyle.Flex : DisplayStyle.None;
+
+            Selecionar.SetEnabled(ehHost);
+        }
+        if (Selecionar2 != null)
+        {
+            Selecionar2.style.display =
+                ehHost ? DisplayStyle.Flex : DisplayStyle.None;
+
+            Selecionar2.SetEnabled(ehHost);
+        }
+    }
     //Adionado pelo Heric
     private void CriarPartidaHost(ClickEvent evt)
     {
