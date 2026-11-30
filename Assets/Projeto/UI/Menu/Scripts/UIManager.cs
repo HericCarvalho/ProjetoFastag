@@ -75,6 +75,8 @@ public class UIManager : MonoBehaviour
 
     [SerializeField] private SoundData clickSound;
     [SerializeField] private SoundData exitSound;
+    [SerializeField] private UnityEngine.Video.VideoClip videoAbertura;
+    [SerializeField] private UnityEngine.Video.VideoClip videoVitoria;
 
     private void Awake()
     {
@@ -183,6 +185,11 @@ public class UIManager : MonoBehaviour
         telaAtual = telaInicial;
 
        ManterViewportAtivo();
+
+        AberturaVideo abertura = GetComponent<AberturaVideo>();
+        if (abertura == null)
+            abertura = gameObject.AddComponent<AberturaVideo>();
+        abertura.IniciarSeNecessario(root, videoAbertura);
 
 
         // =====================================================
@@ -856,24 +863,27 @@ public class UIManager : MonoBehaviour
         Label lblVencedor = root.Q<Label>("TextoVencedor");
 
         if (telaHUDPartida != null)
-        {
             telaHUDPartida.style.display = DisplayStyle.None;
-        }
-
-        if (telaHUDVitoria != null)
-        {
-            telaHUDVitoria.style.display = DisplayStyle.Flex;
-        }
 
         if (lblVencedor != null)
-        {
             lblVencedor.text = $"Vencedor: {vencedor}";
-        }
+
         Label lblPlacar = root.Q<Label>("TextoPlacarFinal");
         if (lblPlacar != null)
-        {
             lblPlacar.text = $"{mal} / {bem}";
-        }
+
+        UnityEngine.Cursor.lockState = CursorLockMode.None;
+        UnityEngine.Cursor.visible = true;
+
+        AberturaVideo player = GetComponent<AberturaVideo>();
+        if (player == null)
+            player = gameObject.AddComponent<AberturaVideo>();
+
+        player.ReproduzirVideo(root, videoVitoria, "Vitoria.mp4", () =>
+        {
+            if (telaHUDVitoria != null)
+                telaHUDVitoria.style.display = DisplayStyle.Flex;
+        });
     }
 
     private void ConectarComoCliente(ClickEvent evt)

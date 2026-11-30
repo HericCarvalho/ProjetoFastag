@@ -10,23 +10,26 @@ using UnityEngine.AI;
 public class IAJogador : MonoBehaviour
 {
     [Header("Percepção (Justa, sem saber tudo)")]
-    [SerializeField] private float alcanceVisao = 18f;
-    [SerializeField, Range(30f, 180f)] private float anguloVisao = 135f;
-    [SerializeField] private float alcanceAudicao = 4.5f;
+    [SerializeField] private float alcanceVisao = 20f;
+    [SerializeField, Range(30f, 180f)] private float anguloVisao = 140f;
+    [SerializeField] private float alcanceAudicaoPegador = 5f;
+    [SerializeField] private float alcanceAudicaoVitima = 10.5f;
     [SerializeField] private float tempoMemoriaAlvo = 3.5f;
-    [SerializeField] private float intervaloDecisao = 0.2f;
+    [SerializeField] private float tempoMemoriaAmeaca = 2.5f;
+    [SerializeField] private float intervaloDecisao = 0.16f;
 
     [Header("Movimentação e Patrulha")]
     [SerializeField] private float raioPatrulha = 22f;
     [SerializeField, Range(0.5f, 1.1f)] private float multiplicadorVelocidadePegador = 0.92f;
-    [SerializeField, Range(0.5f, 1.1f)] private float multiplicadorVelocidadeVitima = 0.88f;
-    [SerializeField] private float alcanceBuscaPowerUp = 8f;
+    [SerializeField, Range(0.5f, 1.1f)] private float multiplicadorVelocidadeVitima = 0.96f;
+    [SerializeField] private float alcanceBuscaPowerUp = 13f;
 
     [Header("Combate e PowerUps (Balanceamento)")]
     [SerializeField] private float tempoReacaoCaptura = 0.22f;
     [SerializeField] private float cooldownCaptura = 0.9f;
-    [SerializeField] private float cooldownPowerUp = 4.5f;
-    [SerializeField] private float imprecisaoMiraGraus = 6f;
+    [SerializeField] private float cooldownPowerUpPegador = 4.5f;
+    [SerializeField] private float cooldownPowerUpVitima = 3.0f;
+    [SerializeField] private float imprecisaoMiraGraus = 5f;
 
     private NavMeshAgent agent;
     private PlayerMovement movimento;
@@ -40,6 +43,8 @@ public class IAJogador : MonoBehaviour
     private PlayerMovement alvoAtual;
     private Vector3 ultimaPosicaoConhecida;
     private float fimMemoriaAlvo;
+    private Vector3 ultimaPosicaoAmeaca;
+    private float fimMemoriaAmeaca;
 
     private float dashRestante;
     private Vector3 dashDirecao;
@@ -47,7 +52,7 @@ public class IAJogador : MonoBehaviour
     private Vector3 ultimaPosicaoCheck;
     private float tempoPreso;
 
-    private static readonly float[] AngulosFuga = { 0f, 45f, -45f, 90f, -90f, 135f, -135f };
+    private static readonly float[] AngulosFuga = { 0f, 35f, -35f, 70f, -70f, 110f, -110f, 150f, -150f };
 
     private void Awake()
     {
@@ -269,7 +274,7 @@ public class IAJogador : MonoBehaviour
             Vector3 origem = transform.position + Vector3.up * 1.2f + dirComImprecisao * 0.8f;
             if (powerUps.ServidorLancarStun(origem, dirComImprecisao))
             {
-                proximoPowerUp = Time.time + cooldownPowerUp;
+                proximoPowerUp = Time.time + cooldownPowerUpPegador;
                 return;
             }
         }
@@ -280,32 +285,45 @@ public class IAJogador : MonoBehaviour
             if (powerUps.ServidorConsumirPowerUp(PowerUpTipo.Dash))
             {
                 IniciarDashIA(dir.normalized);
-                proximoPowerUp = Time.time + cooldownPowerUp;
+                proximoPowerUp = Time.time + cooldownPowerUpPegador;
             }
         }
     }
 
     private void AtualizarComportamentoVitima()
     {
-        PlayerMovement pegadorPerto = EncontrarJogadorVisivel(procurarPegador: true);
+        List<PlayerMovement> pegadoresVisiveis = EncontrarJogadoresVisiveis(procurarPegador: true);
 
-        if (pegadorPerto != null)
+        if (pegadoresVisiveis.Count > 0)
         {
             agent.speed = ObterVelocidadeBase();
 
-            Vector3 direcaoFuga = transform.position - pegadorPerto.transform.position;
-            direcaoFuga.y = 0f;
-            if (direcaoFuga.sqrMagnitude < 0.01f)
-                direcaoFuga = transform.forward;
+            PlayerMovement pegadorMaisPerto = pegadoresVisiveis[0];
+            ultimaPosicaoAmeaca = pegadorMaisPerto.transform.position;
+            fimMemoriaAmeaca = Time.time + tempoMemoriaAmeaca;
 
-            direcaoFuga.Normalize();
+            Vector3 direcaoFuga = CalcularDirecaoFugaCombinada(pegadoresVisiveis);
 
-            if (TentarUsarPowerUpVitima(pegadorPerto, direcaoFuga))
+            if (TentarUsarPowerUpVitima(pegadorMaisPerto, direcaoFuga))
                 return;
 
-            Vector3 destinoFuga = EncontrarDestinoFugaValido(direcaoFuga);
+            Vector3 destinoFuga = EncontrarDestinoFugaValido(direcaoFuga, pegadoresVisiveis);
             agent.SetDestination(destinoFuga);
             return;
+        }
+
+        // Continua fugindo por alguns instantes após perder o pegador de vista
+        if (Time.time < fimMemoriaAmeaca)
+        {
+            agent.speed = ObterVelocidadeBase();
+            Vector3 dirFugaMemoria = transform.position - ultimaPosicaoAmeaca;
+            dirFugaMemoria.y = 0f;
+            if (dirFugaMemoria.sqrMagnitude > 0.01f)
+            {
+                if (!agent.pathPending && (!agent.hasPath || agent.remainingDistance <= 1.5f))
+                    agent.SetDestination(EncontrarDestinoFugaValido(dirFugaMemoria.normalized, null));
+                return;
+            }
         }
 
         // Sem pegador à vista: coleta PowerUp próximo ou vaga pelo mapa
@@ -315,6 +333,23 @@ public class IAJogador : MonoBehaviour
         PatrulharSeNecessario();
     }
 
+    private Vector3 CalcularDirecaoFugaCombinada(List<PlayerMovement> pegadores)
+    {
+        Vector3 soma = Vector3.zero;
+        foreach (PlayerMovement p in pegadores)
+        {
+            Vector3 afastamento = transform.position - p.transform.position;
+            afastamento.y = 0f;
+            float dist = Mathf.Max(1f, afastamento.magnitude);
+            soma += afastamento.normalized / dist;
+        }
+
+        if (soma.sqrMagnitude < 0.001f)
+            return transform.forward;
+
+        return soma.normalized;
+    }
+
     private bool TentarUsarPowerUpVitima(PlayerMovement pegador, Vector3 direcaoFuga)
     {
         if (powerUps == null || Time.time < proximoPowerUp)
@@ -322,21 +357,24 @@ public class IAJogador : MonoBehaviour
 
         float dist = Vector3.Distance(transform.position, pegador.transform.position);
 
-        // Se o pegador chegou muito perto, tenta usar Dash para escapar
-        if (dist <= 6f && powerUps.ServidorTemPowerUp(PowerUpTipo.Dash))
+        // Se o pegador entrou na zona de perigo, usa Dash na melhor direção livre
+        if (dist <= 8.5f && powerUps.ServidorTemPowerUp(PowerUpTipo.Dash))
         {
             if (powerUps.ServidorConsumirPowerUp(PowerUpTipo.Dash))
             {
-                IniciarDashIA(direcaoFuga);
-                proximoPowerUp = Time.time + cooldownPowerUp;
+                Vector3 destino = EncontrarDestinoFugaValido(direcaoFuga, null);
+                Vector3 dirDash = (destino - transform.position);
+                dirDash.y = 0f;
+                IniciarDashIA(dirDash.sqrMagnitude > 0.1f ? dirDash.normalized : direcaoFuga);
+                proximoPowerUp = Time.time + cooldownPowerUpVitima;
                 return true;
             }
         }
 
-        // Se o pegador está perseguindo entre 3m e 9m, tenta atordoá-lo com Stun
-        if (dist >= 3f && dist <= 9f && powerUps.ServidorTemPowerUp(PowerUpTipo.Stun))
+        // Se o pegador está perseguindo com linha de visão, atira Stun para ganhar tempo
+        if (dist >= 3.5f && dist <= 11f && powerUps.ServidorTemPowerUp(PowerUpTipo.Stun))
         {
-            Vector3 dirParaPegador = (pegador.transform.position - transform.position);
+            Vector3 dirParaPegador = pegador.transform.position - transform.position;
             dirParaPegador.y = 0f;
             if (dirParaPegador.sqrMagnitude > 0.01f)
             {
@@ -344,8 +382,8 @@ public class IAJogador : MonoBehaviour
                 Vector3 origem = transform.position + Vector3.up * 1.2f + dirMira * 0.8f;
                 if (powerUps.ServidorLancarStun(origem, dirMira))
                 {
-                    proximoPowerUp = Time.time + cooldownPowerUp;
-                    return false; // Continua calculando fuga logo após atirar
+                    proximoPowerUp = Time.time + cooldownPowerUpVitima;
+                    return false;
                 }
             }
         }
@@ -365,20 +403,46 @@ public class IAJogador : MonoBehaviour
         return (Quaternion.Euler(0f, angulo, 0f) * dir).normalized;
     }
 
-    private Vector3 EncontrarDestinoFugaValido(Vector3 direcaoBase)
+    private Vector3 EncontrarDestinoFugaValido(Vector3 direcaoBase, List<PlayerMovement> pegadores)
     {
+        Vector3 melhorPonto = Vector3.zero;
+        float melhorPontuacao = float.MinValue;
+        NavMeshPath caminho = new NavMeshPath();
+
         foreach (float angulo in AngulosFuga)
         {
             Vector3 dirTestada = Quaternion.Euler(0f, angulo, 0f) * direcaoBase;
-            Vector3 candidato = transform.position + dirTestada * 10f;
+            Vector3 candidato = transform.position + dirTestada * 14f;
 
-            if (NavMesh.SamplePosition(candidato, out NavMeshHit hit, 4f, NavMesh.AllAreas))
+            if (NavMesh.SamplePosition(candidato, out NavMeshHit hit, 5f, NavMesh.AllAreas))
             {
-                NavMeshPath caminho = new NavMeshPath();
                 if (agent.CalculatePath(hit.position, caminho) && caminho.status == NavMeshPathStatus.PathComplete)
-                    return hit.position;
+                {
+                    float pontuacao = Vector3.Distance(transform.position, hit.position);
+
+                    if (pegadores != null && pegadores.Count > 0)
+                    {
+                        float menorDistPegador = float.MaxValue;
+                        foreach (PlayerMovement p in pegadores)
+                        {
+                            float d = Vector3.Distance(hit.position, p.transform.position);
+                            if (d < menorDistPegador)
+                                menorDistPegador = d;
+                        }
+                        pontuacao = menorDistPegador * 2f + Vector3.Distance(transform.position, hit.position) * 0.25f;
+                    }
+
+                    if (pontuacao > melhorPontuacao)
+                    {
+                        melhorPontuacao = pontuacao;
+                        melhorPonto = hit.position;
+                    }
+                }
             }
         }
+
+        if (melhorPontuacao > float.MinValue)
+            return melhorPonto;
 
         return ObterPontoAleatorioNavMesh(raioPatrulha);
     }
@@ -469,11 +533,17 @@ public class IAJogador : MonoBehaviour
 
     private PlayerMovement EncontrarJogadorVisivel(bool procurarPegador)
     {
-        if (NetworkManager.Singleton == null)
-            return null;
+        List<PlayerMovement> lista = EncontrarJogadoresVisiveis(procurarPegador);
+        return lista.Count > 0 ? lista[0] : null;
+    }
 
-        PlayerMovement melhor = null;
-        float menorDist = alcanceVisao;
+    private List<PlayerMovement> EncontrarJogadoresVisiveis(bool procurarPegador)
+    {
+        List<PlayerMovement> visiveis = new List<PlayerMovement>();
+        if (NetworkManager.Singleton == null)
+            return visiveis;
+
+        float alcanceAudicaoAtual = movimento.isPegador.Value ? alcanceAudicaoPegador : alcanceAudicaoVitima;
 
         foreach (NetworkObject obj in NetworkManager.Singleton.SpawnManager.SpawnedObjectsList)
         {
@@ -488,10 +558,10 @@ public class IAJogador : MonoBehaviour
                 continue;
 
             float dist = Vector3.Distance(transform.position, outro.transform.position);
-            if (dist > menorDist)
+            if (dist > alcanceVisao)
                 continue;
 
-            bool pertoPorAudicao = dist <= alcanceAudicao;
+            bool pertoPorAudicao = dist <= alcanceAudicaoAtual;
             if (!pertoPorAudicao)
             {
                 Vector3 dir = (outro.transform.position - transform.position).normalized;
@@ -502,11 +572,14 @@ public class IAJogador : MonoBehaviour
             if (!TemLinhaDeVisao(outro.transform))
                 continue;
 
-            menorDist = dist;
-            melhor = outro;
+            visiveis.Add(outro);
         }
 
-        return melhor;
+        visiveis.Sort((a, b) =>
+            Vector3.Distance(transform.position, a.transform.position)
+            .CompareTo(Vector3.Distance(transform.position, b.transform.position)));
+
+        return visiveis;
     }
 
     private bool TemLinhaDeVisao(Transform alvo)
