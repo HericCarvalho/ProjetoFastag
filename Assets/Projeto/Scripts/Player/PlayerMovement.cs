@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(NetworkObject))]
 public class PlayerMovement : NetworkBehaviour
 {
-    [Header("Movimentação")]
+    [Header("MovimentaÃ§Ã£o")]
     [SerializeField] private float velocidade = 5f;
     [SerializeField] private float gravidade = -20f;
     [SerializeField] private float velocidadeRotacao = 10f;
@@ -26,7 +26,7 @@ public class PlayerMovement : NetworkBehaviour
     [SerializeField] private float distanciaInteracao = 3f;
     [SerializeField] private float distanciaCaptura = 2f;
 
-    [Header("Câmera")]
+    [Header("CÃ¢mera")]
     [SerializeField] private CinemachineCamera cameraDoPrefab;
     [SerializeField] private Transform cameraTarget;
 
@@ -41,8 +41,14 @@ public class PlayerMovement : NetworkBehaviour
 
     public NetworkVariable<bool> isPegador = new NetworkVariable<bool>(false);
     public NetworkVariable<bool> foiCapturado = new NetworkVariable<bool>(false);
+    public NetworkVariable<bool> isAI = new NetworkVariable<bool>(false);
 
     public NetworkVariable<bool> atordoado = new NetworkVariable<bool>(false);
+
+    public float DistanciaCaptura => distanciaCaptura;
+    public float Velocidade => velocidade;
+    public float VelocidadeDash => velocidadeDash;
+    public float DuracaoDash => duracaoDash;
 
     public static event Action<PlayerMovement> JogadorCapturadoNoServidor;
 
@@ -70,8 +76,7 @@ public class PlayerMovement : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-
-        if (!IsOwner)
+        if (!IsOwner || isAI.Value)
             return;
 
         controles.Enable();
@@ -81,7 +86,7 @@ public class PlayerMovement : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
-        if (IsOwner && controles != null)
+        if (IsOwner && !isAI.Value && controles != null)
         {
             controles.Player.Jump.performed -= Pular;
             controles.Player.Interact.performed -= Interagir;
@@ -95,7 +100,7 @@ public class PlayerMovement : NetworkBehaviour
         if (IsServer && atordoado.Value && Time.time >= fimAtordoamento)
             atordoado.Value = false;
 
-        if (!IsOwner || foiCapturado.Value)
+        if (!IsOwner || isAI.Value || foiCapturado.Value)
             return;
 
         Movimentar();
@@ -131,14 +136,23 @@ public class PlayerMovement : NetworkBehaviour
 
     private void Interagir(InputAction.CallbackContext context)
     {
-        if (!isPegador.Value || foiCapturado.Value)
+        if (!isPegador.Value || foiCapturado.Value || atordoado.Value)
             return;
 
         Transform camTransform = ObterTransformCamera();
         if (camTransform == null)
             return;
 
-        RaycastHit[] hits = Physics.RaycastAll(camTransform.position, camTransform.forward, distanciaInteracao);
+        Vector3 origem = transform.position + Vector3.up * 1.0f;
+        Vector3 direcao = camTransform.forward;
+
+        RaycastHit[] hits = Physics.SphereCastAll(
+            origem,
+            0.35f,
+            direcao,
+            distanciaInteracao,
+            ~0,
+            QueryTriggerInteraction.Ignore);
 
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
@@ -146,14 +160,15 @@ public class PlayerMovement : NetworkBehaviour
 
         foreach (var hit in hits)
         {
+            if (hit.collider.transform == transform || hit.collider.transform.IsChildOf(transform))
+                continue;
+
             PlayerMovement potentialTarget = hit.collider.GetComponentInParent<PlayerMovement>();
 
             if (potentialTarget != null)
             {
                 if (potentialTarget == this || potentialTarget.isPegador.Value)
-                {
                     continue;
-                }
 
                 alvo = potentialTarget;
                 break;
@@ -237,6 +252,9 @@ public class PlayerMovement : NetworkBehaviour
         if (controlador != null)
             controlador.enabled = false;
 
+        if (TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var navAgent))
+            navAgent.enabled = false;
+
         if (IsServer)
             StartCoroutine(RemoverAposMorte());
     }
@@ -256,10 +274,33 @@ public class PlayerMovement : NetworkBehaviour
 
         transform.SetPositionAndRotation(posicao, rotacao);
 
+        if (TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var navAgent) && navAgent.enabled)
+            navAgent.Warp(posicao);
+
         if (controlador != null)
             controlador.enabled = true;
 
         velocidadeVertical = 0f;
+    }
+
+    public void ServidorCapturar(PlayerMovement alvo)
+    {
+        if (!IsServer || !isPegador.Value || foiCapturado.Value || atordoado.Value)
+            return;
+
+        if (alvo == null || alvo == this || alvo.isPegador.Value || alvo.foiCapturado.Value)
+            return;
+
+        if (Vector3.Distance(transform.position, alvo.transform.position) > distanciaCaptura)
+            return;
+
+        alvo.Morrer();
+    }
+
+    public void AtualizarAnimacaoVelocidade(float speed)
+    {
+        if (animator != null)
+            animator.SetFloat("Speed", speed);
     }
 
     private Transform ObterTransformCamera()

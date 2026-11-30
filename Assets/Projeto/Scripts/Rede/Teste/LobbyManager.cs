@@ -17,8 +17,10 @@ public class LobbyManager : NetworkBehaviour
 
     [Header("Sprites dos personagens")]
     [SerializeField] public Sprite[] spritesPersonagens;
+    [SerializeField] private Sprite[] spritesDoBem;
+    [SerializeField] private Sprite[] spritesDoMal;
 
-    [Header("SeleÁ„o de Mapas")]
+    [Header("Sele√ß√£o de Mapas")]
     [SerializeField] private string[] cenasDisponiveis =
     {
         "Cadeia_Dentro",
@@ -31,7 +33,7 @@ public class LobbyManager : NetworkBehaviour
     private bool mapaJaFoiCarregado = false;
     private bool telaLoadSincronizada = false;
 
-    [Header("ConfiguraÁ„o das rodadas")]
+    [Header("Configura√ß√£o das rodadas")]
     [SerializeField, Min(1)] private int duracaoRodadaNormal = 90;
     [SerializeField, Min(1)] private int duracaoRodadaFinal = 60;
     [SerializeField, Min(0)] private float intervaloEntreRodadas = 3f;
@@ -48,6 +50,7 @@ public class LobbyManager : NetworkBehaviour
         public bool IsReady;
         public bool IsOccupied;
         public bool IsPegador;
+        public bool IsAI;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -56,6 +59,7 @@ public class LobbyManager : NetworkBehaviour
             serializer.SerializeValue(ref IsReady);
             serializer.SerializeValue(ref IsOccupied);
             serializer.SerializeValue(ref IsPegador);
+            serializer.SerializeValue(ref IsAI);
         }
 
         public bool Equals(DadosJogador other)
@@ -64,7 +68,8 @@ public class LobbyManager : NetworkBehaviour
                    PersonagemIndex == other.PersonagemIndex &&
                    IsReady == other.IsReady &&
                    IsOccupied == other.IsOccupied &&
-                   IsPegador == other.IsPegador;
+                   IsPegador == other.IsPegador &&
+                   IsAI == other.IsAI;
         }
     }
 
@@ -88,6 +93,8 @@ public class LobbyManager : NetworkBehaviour
     private bool rodadaEmAndamento;
     private bool partidaFinalizada;
     private bool contagemRegressivaEmAndamento;
+    private bool voltandoAoLobby;
+    private bool voltandoAoMenu;
     private Coroutine rotinaContagem;
     private Coroutine rotinaCronometro;
     private Coroutine rotinaProximaRodada;
@@ -124,12 +131,14 @@ public class LobbyManager : NetworkBehaviour
 
         slotsJogadores.OnListChanged += OnSlotsMudaram;
 
+        if (NetworkManager.Singleton != null)
+            NetworkManager.Singleton.OnClientStopped += AoClientParar;
+
         if (IsServer)
         {
             NetworkManager.Singleton.OnClientConnectedCallback += OnClientConectou;
             NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDesconectou;
             NetworkManager.Singleton.SceneManager.OnLoadEventCompleted += OnSceneLoadEventCompleted;
-            NetworkManager.Singleton.OnClientStopped += AoClientParar;
 
             if (slotsJogadores.Count == 0)
             {
@@ -148,13 +157,14 @@ public class LobbyManager : NetworkBehaviour
     {
         if (NetworkManager.Singleton != null)
         {
+            NetworkManager.Singleton.OnClientStopped -= AoClientParar;
+
             if (IsServer)
             {
                 NetworkManager.Singleton.OnClientConnectedCallback -= OnClientConectou;
                 NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDesconectou;
                 PlayerMovement.JogadorCapturadoNoServidor -= AoCapturarJogador;
                 NetworkManager.Singleton.SceneManager.OnLoadEventCompleted -= OnSceneLoadEventCompleted;
-                NetworkManager.Singleton.OnClientStopped -= AoClientParar;
             }
         }
 
@@ -229,7 +239,7 @@ public class LobbyManager : NetworkBehaviour
 
         for (int i = 0; i < slotsJogadores.Count; i++)
         {
-            if (slotsJogadores[i].IsOccupied && slotsJogadores[i].ClientId == clientId)
+            if (slotsJogadores[i].IsOccupied && !slotsJogadores[i].IsAI && slotsJogadores[i].ClientId == clientId)
             {
                 slotsJogadores[i] = new DadosJogador { IsOccupied = false };
                 break;
@@ -340,7 +350,7 @@ public class LobbyManager : NetworkBehaviour
             if (cardSlots[i] == null)
                 continue;
 
-            if (i >= slotsJogadores.Count || !slotsJogadores[i].IsOccupied)
+            if (i >= slotsJogadores.Count || !slotsJogadores[i].IsOccupied || slotsJogadores[i].IsAI)
             {
                 cardSlots[i].style.display = DisplayStyle.None;
                 continue;
@@ -367,7 +377,7 @@ public class LobbyManager : NetworkBehaviour
             if (BotaoPronto[i] != null)
             {
                 BotaoPronto[i].style.display = eMeuSlot ? DisplayStyle.Flex : DisplayStyle.None;
-                BotaoPronto[i].text = dados.IsReady ? "Pronto!" : "Est· pronto?";
+                BotaoPronto[i].text = dados.IsReady ? "Pronto!" : "Est√° pronto?";
             }
 
             if (!dados.IsReady)
@@ -377,7 +387,7 @@ public class LobbyManager : NetworkBehaviour
         if (BotaoIniciarPartida != null)
         {
             bool ehHost = NetworkManager.Singleton.IsHost;
-            bool quantidadeValida = jogadoresAtivos == 1 | jogadoresAtivos == 2 || jogadoresAtivos == 4;
+            bool quantidadeValida = jogadoresAtivos >= 1 && jogadoresAtivos <= MAX_JOGADORES;
             BotaoIniciarPartida.style.display = ehHost ? DisplayStyle.Flex : DisplayStyle.None;
             BotaoIniciarPartida.SetEnabled(
                 ehHost && quantidadeValida && todosProntos && !contagemRegressivaEmAndamento);
@@ -394,7 +404,7 @@ public class LobbyManager : NetworkBehaviour
 
         foreach (DadosJogador jogador in slotsJogadores)
         {
-            if (!jogador.IsOccupied)
+            if (!jogador.IsOccupied || jogador.IsAI)
                 continue;
 
             jogadoresAtivos++;
@@ -402,7 +412,7 @@ public class LobbyManager : NetworkBehaviour
                 todosProntos = false;
         }
 
-        if (jogadoresAtivos != 1 && jogadoresAtivos != 2 && jogadoresAtivos != 4)
+        if (jogadoresAtivos < 1 || jogadoresAtivos > MAX_JOGADORES)
         {
             return;
         }
@@ -431,7 +441,7 @@ public class LobbyManager : NetworkBehaviour
         for (int tempo = 3; tempo > 0; tempo--)
         {
             if (txtContagemRegressiva != null)
-                txtContagemRegressiva.text = $"A partida comeÁar· em: {tempo}...";
+                txtContagemRegressiva.text = $"A partida come√ßar√° em: {tempo}...";
 
             yield return new WaitForSeconds(1f);
         }
@@ -448,7 +458,11 @@ public class LobbyManager : NetworkBehaviour
     private void EsconderUILobbyLocalmente()
     {
         if (painelLobby == null && root != null)
+        {
             painelLobby = root.Q<VisualElement>("TelaCustomConfig");
+            if (painelLobby == null)
+                painelLobby = root.Q<VisualElement>("Painel_Lobby");
+        }
 
         if (painelLobby != null)
             painelLobby.style.display = DisplayStyle.None;
@@ -459,8 +473,10 @@ public class LobbyManager : NetworkBehaviour
         if (!IsServer)
             return;
 
+        PreencherSlotsComIAs();
+
         List<int> indicesAtivos = ObterSlotsAtivos();
-        if (indicesAtivos.Count != 1 && indicesAtivos.Count != 2 && indicesAtivos.Count != 4)
+        if (indicesAtivos.Count == 0)
             return;
 
         SortearEquipes(indicesAtivos);
@@ -478,13 +494,60 @@ public class LobbyManager : NetworkBehaviour
         NetworkManager.Singleton.SceneManager.LoadScene("LoadScene", UnityEngine.SceneManagement.LoadSceneMode.Single);
     }
 
+    private void PreencherSlotsComIAs()
+    {
+        if (!IsServer || NetworkManager.Singleton == null)
+            return;
+
+        for (int i = 0; i < slotsJogadores.Count; i++)
+        {
+            if (slotsJogadores[i].IsOccupied)
+                continue;
+
+            slotsJogadores[i] = new DadosJogador
+            {
+                ClientId = NetworkManager.ServerClientId,
+                PersonagemIndex = ObterIndicePersonagemAleatorioValido(),
+                IsReady = true,
+                IsOccupied = true,
+                IsPegador = false,
+                IsAI = true
+            };
+        }
+    }
+
+    private int ObterIndicePersonagemAleatorioValido()
+    {
+        int max = Mathf.Min(
+            prefabsDoBem != null ? prefabsDoBem.Length : 0,
+            prefabsDoMal != null ? prefabsDoMal.Length : 0);
+
+        if (max <= 0)
+            return 0;
+
+        List<int> validos = new List<int>();
+        for (int i = 0; i < max; i++)
+        {
+            if (prefabsDoBem[i] != null && prefabsDoMal[i] != null)
+                validos.Add(i);
+        }
+
+        if (validos.Count == 0)
+            return 0;
+
+        return validos[Random.Range(0, validos.Count)];
+    }
+
     private List<int> ObterSlotsAtivos()
     {
         List<int> indices = new List<int>();
 
         for (int i = 0; i < slotsJogadores.Count; i++)
         {
-            if (slotsJogadores[i].IsOccupied &&
+            if (!slotsJogadores[i].IsOccupied)
+                continue;
+
+            if (slotsJogadores[i].IsAI ||
                 NetworkManager.Singleton.ConnectedClients.ContainsKey(slotsJogadores[i].ClientId))
             {
                 indices.Add(i);
@@ -504,19 +567,10 @@ public class LobbyManager : NetworkBehaviour
             indicesAtivos[aleatorio] = temp;
         }
 
-        int quantidadeMal;
-        if (indicesAtivos.Count == 2)
-        {
-            quantidadeMal = 1; 
-        }
-        else if (indicesAtivos.Count == 1)
-        {
-            quantidadeMal = 1;
-        }
-        else
-        {
-            quantidadeMal = indicesAtivos.Count / 2;
-        }
+        // Sempre 2 pegadores e 2 v√≠timas quando o lobby est√° completo (4 participantes)
+        int quantidadeMal = indicesAtivos.Count >= MAX_JOGADORES
+            ? 2
+            : Mathf.Max(1, indicesAtivos.Count / 2);
 
         for (int i = 0; i < indicesAtivos.Count; i++)
         {
@@ -564,12 +618,12 @@ public class LobbyManager : NetworkBehaviour
 
             if (prefab == null || !prefab.TryGetComponent<NetworkObject>(out _))
             {
-                Debug.LogError($"[SPAWN] Prefab nulo ou sem NetworkObject no Ìndice {slot.PersonagemIndex}.");
+                Debug.LogError($"[SPAWN] Prefab nulo ou sem NetworkObject no √≠ndice {slot.PersonagemIndex}.");
                 continue;
             }
 
             if (!NetworkManager.Singleton.NetworkConfig.Prefabs.Contains(prefab))
-                Debug.LogError($"[SPAWN] '{prefab.name}' N√O est· na Network Prefabs List!");
+                Debug.LogError($"[SPAWN] '{prefab.name}' N√ÉO est√° na Network Prefabs List!");
 
             Transform[] listaSpawns = null;
             if (SpawnManager.Instance != null)
@@ -580,7 +634,7 @@ public class LobbyManager : NetworkBehaviour
             }
             else
             {
-                Debug.LogWarning("[SPAWN] SpawnManager.Instance È null: n„o h· SpawnManager na cena.");
+                Debug.LogWarning("[SPAWN] SpawnManager.Instance √© null: n√£o h√° SpawnManager na cena.");
             }
 
             int indiceSpawn = slot.IsPegador ? indicePegadorSpawn++ : indiceVitimaSpawn++;
@@ -592,14 +646,14 @@ public class LobbyManager : NetworkBehaviour
             {
                 posicaoSpawn = listaSpawns[indiceSpawn].position;
                 rotacaoSpawn = listaSpawns[indiceSpawn].rotation;
-                Debug.Log($"[SPAWN] {(slot.IsPegador ? "Pegador" : "VÌtima")} #{indiceSpawn} -> ponto '{listaSpawns[indiceSpawn].name}' {posicaoSpawn}");
+                Debug.Log($"[SPAWN] {(slot.IsPegador ? "Pegador" : "V√≠tima")} #{indiceSpawn} -> ponto '{listaSpawns[indiceSpawn].name}' {posicaoSpawn}");
             }
             else
             {
                 float offsetEquipe = slot.IsPegador ? -5f : 5f;
                 posicaoSpawn = new Vector3(slotIndex * 3f + offsetEquipe, 1f, 0f);
                 rotacaoSpawn = Quaternion.identity;
-                Debug.LogWarning($"[SPAWN] FALLBACK para {(slot.IsPegador ? "Pegador" : "VÌtima")} #{indiceSpawn}. " +
+                Debug.LogWarning($"[SPAWN] FALLBACK para {(slot.IsPegador ? "Pegador" : "V√≠tima")} #{indiceSpawn}. " +
                                  $"Lista: {(listaSpawns == null ? "null" : listaSpawns.Length.ToString())} pontos.");
             }
 
@@ -608,18 +662,23 @@ public class LobbyManager : NetworkBehaviour
 
             try
             {
-                networkObject.SpawnWithOwnership(slot.ClientId);
-
-                Debug.Log($"[SPAWN] {instancia.name} netId={networkObject.NetworkObjectId} owner={networkObject.OwnerClientId}");
-
                 PlayerMovement movimento = instancia.GetComponent<PlayerMovement>();
                 if (movimento != null)
                 {
+                    movimento.isAI.Value = slot.IsAI;
                     movimento.isPegador.Value = slot.IsPegador;
                     movimento.foiCapturado.Value = false;
-
-                    movimento.DefinirPosicaoInicialRpc(posicaoSpawn, rotacaoSpawn);
                 }
+
+                if (slot.IsAI && instancia.GetComponent<IAJogador>() == null)
+                    instancia.AddComponent<IAJogador>();
+
+                networkObject.SpawnWithOwnership(slot.ClientId);
+
+                Debug.Log($"[SPAWN] {instancia.name} netId={networkObject.NetworkObjectId} owner={networkObject.OwnerClientId} isAI={slot.IsAI}");
+
+                if (movimento != null)
+                    movimento.DefinirPosicaoInicialRpc(posicaoSpawn, rotacaoSpawn);
             }
             catch (System.Exception e)
             {
@@ -716,7 +775,7 @@ public class LobbyManager : NetworkBehaviour
             DesativarControlesDosJogadoresClientRpc();
 
             ExibirVitoriaClientRpc(
-                malVenceuPartida ? "Pegadores" : "VÌtimas",
+                malVenceuPartida ? "Pegadores" : "V√≠timas",
                 pontosMal,
                 pontosBem
             );
@@ -731,36 +790,82 @@ public class LobbyManager : NetworkBehaviour
     }
     public void MostrarUILobbyLocalmente()
     {
+        if (uiDocument == null)
+            uiDocument = GetComponent<UIDocument>();
+        if (root == null && uiDocument != null)
+            root = uiDocument.rootVisualElement;
+
         if (painelLobby == null && root != null)
-            painelLobby = root.Q<VisualElement>("Painel_Lobby");
+        {
+            painelLobby = root.Q<VisualElement>("TelaCustomConfig");
+            if (painelLobby == null)
+                painelLobby = root.Q<VisualElement>("Painel_Lobby");
+        }
 
         if (painelLobby != null)
             painelLobby.style.display = DisplayStyle.Flex;
 
+        MapearElementosUI();
         AtualizarUI();
     }
 
     public void VoltarAoMenuDesconectando()
     {
+        if (voltandoAoMenu)
+            return;
+
+        voltandoAoMenu = true;
         UnityEngine.Cursor.lockState = UnityEngine.CursorLockMode.None;
         UnityEngine.Cursor.visible = true;
+
+        StartCoroutine(RotinaDesconectarEIrParaMenu());
+    }
+
+    private IEnumerator RotinaDesconectarEIrParaMenu()
+    {
+        if (rotinaCronometro != null) StopCoroutine(rotinaCronometro);
+        if (rotinaProximaRodada != null) StopCoroutine(rotinaProximaRodada);
+        if (rotinaContagem != null) StopCoroutine(rotinaContagem);
 
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
             NetworkManager.Singleton.Shutdown();
+
+        while (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            yield return null;
+
+        yield return null;
+
+        if (NetworkManager.Singleton != null)
+            Destroy(NetworkManager.Singleton.gameObject);
+
+        UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+        Destroy(gameObject);
     }
+
     private void AoClientParar(bool eraHost)
     {
-        if (eraHost) return;
+        if (voltandoAoMenu || eraHost)
+            return;
 
-        UnityEngine.Cursor.lockState = UnityEngine.CursorLockMode.None;
-        UnityEngine.Cursor.visible = true;
-        Destroy(gameObject);
-        UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+        VoltarAoMenuDesconectando();
     }
     private void AtualizarSpritesEquipesLocalmente()
     {
-        if (spritesPersonagens == null)
-            return;
+        VisualElement hudRoot = root;
+        if (UIManager.Instance != null)
+        {
+            UIDocument uiDocManager = UIManager.Instance.GetComponent<UIDocument>();
+            if (uiDocManager != null && uiDocManager.rootVisualElement != null)
+                hudRoot = uiDocManager.rootVisualElement;
+        }
+
+        if (hudRoot != null)
+        {
+            imagensPegadores[0] = hudRoot.Q<VisualElement>("Pegador_1");
+            imagensPegadores[1] = hudRoot.Q<VisualElement>("Pegador_2");
+            imagensVitimas[0] = hudRoot.Q<VisualElement>("Vitima_1");
+            imagensVitimas[1] = hudRoot.Q<VisualElement>("Vitima_2");
+        }
 
         for (int i = 0; i < imagensPegadores.Length; i++)
             ConfigurarImagemEquipe(imagensPegadores[i], null);
@@ -776,11 +881,9 @@ public class LobbyManager : NetworkBehaviour
             if (!jogador.IsOccupied)
                 continue;
 
-            if (jogador.PersonagemIndex < 0 ||
-                jogador.PersonagemIndex >= spritesPersonagens.Length)
+            Sprite sprite = ObterSpriteEquipe(jogador.PersonagemIndex, jogador.IsPegador);
+            if (sprite == null)
                 continue;
-
-            Sprite sprite = spritesPersonagens[jogador.PersonagemIndex];
 
             if (jogador.IsPegador && indicePegador < imagensPegadores.Length)
             {
@@ -795,6 +898,27 @@ public class LobbyManager : NetworkBehaviour
         }
     }
 
+    private Sprite ObterSpriteEquipe(int personagemIndex, bool isPegador)
+    {
+        Sprite[] listaPreferida = isPegador ? spritesDoMal : spritesDoBem;
+        if (listaPreferida != null &&
+            personagemIndex >= 0 &&
+            personagemIndex < listaPreferida.Length &&
+            listaPreferida[personagemIndex] != null)
+        {
+            return listaPreferida[personagemIndex];
+        }
+
+        if (spritesPersonagens != null &&
+            personagemIndex >= 0 &&
+            personagemIndex < spritesPersonagens.Length)
+        {
+            return spritesPersonagens[personagemIndex];
+        }
+
+        return null;
+    }
+
     private void ConfigurarImagemEquipe(VisualElement elemento, Sprite sprite)
     {
         if (elemento == null)
@@ -802,12 +926,25 @@ public class LobbyManager : NetworkBehaviour
 
         if (sprite == null)
         {
+            if (elemento is Image imgVazia)
+                imgVazia.sprite = null;
+
             elemento.style.backgroundImage = StyleKeyword.None;
             elemento.style.display = DisplayStyle.None;
             return;
         }
 
-        elemento.style.backgroundImage = new StyleBackground(sprite);
+        if (elemento is Image img)
+        {
+            img.sprite = sprite;
+            img.scaleMode = ScaleMode.ScaleToFit;
+            elemento.style.backgroundImage = StyleKeyword.None;
+        }
+        else
+        {
+            elemento.style.backgroundImage = new StyleBackground(sprite);
+        }
+
         elemento.style.display = DisplayStyle.Flex;
     }
 
@@ -909,6 +1046,11 @@ public class LobbyManager : NetworkBehaviour
         else if (sceneName == cenaSelecionada)
         {
             StartCoroutine(AtrasarExibicaoHUD());
+        }
+        else if (sceneName == "MainMenu" && voltandoAoLobby)
+        {
+            voltandoAoLobby = false;
+            VoltarAoLobbyClientRpc();
         }
     }
     private IEnumerator CarregarMapaSelecionado()
@@ -1026,7 +1168,9 @@ public class LobbyManager : NetworkBehaviour
     {
         UIManager ui = FindFirstObjectByType<UIManager>();
         if (ui != null)
-            ui.AtivarHUDPartida(); 
+            ui.AtivarHUDPartida();
+
+        AtualizarSpritesEquipesLocalmente();
     }
     [Rpc(SendTo.ClientsAndHost)]
     private void ExibirVitoriaClientRpc(string vencedor, int mal, int bem)
@@ -1067,6 +1211,9 @@ public class LobbyManager : NetworkBehaviour
         rodadaEmAndamento = false;
         partidaFinalizada = false;
         contagemRegressivaEmAndamento = false;
+        telaLoadSincronizada = false;
+        mapaJaFoiCarregado = false;
+        jogadoresProntosLoad.Clear();
 
         for (int i = 0; i < slotsJogadores.Count; i++)
         {
@@ -1075,12 +1222,28 @@ public class LobbyManager : NetworkBehaviour
             if (!dados.IsOccupied)
                 continue;
 
+            if (dados.IsAI)
+            {
+                slotsJogadores[i] = new DadosJogador { IsOccupied = false };
+                continue;
+            }
+
             dados.IsReady = false;
             dados.IsPegador = false;
             slotsJogadores[i] = dados;
         }
 
-        VoltarAoLobbyClientRpc();
+        voltandoAoLobby = true;
+        var status = NetworkManager.Singleton.SceneManager.LoadScene(
+            "MainMenu",
+            UnityEngine.SceneManagement.LoadSceneMode.Single
+        );
+
+        if (status != SceneEventProgressStatus.Started)
+        {
+            voltandoAoLobby = false;
+            VoltarAoLobbyClientRpc();
+        }
     }
 
     [Rpc(SendTo.ClientsAndHost)]
@@ -1117,7 +1280,7 @@ public class LobbyManager : NetworkBehaviour
             indice < 0 ||
             indice >= cenasDisponiveis.Length)
         {
-            Debug.LogWarning("Õndice de mapa inv·lido!");
+            Debug.LogWarning("√çndice de mapa inv√°lido!");
             return false;
         }
 
@@ -1125,7 +1288,7 @@ public class LobbyManager : NetworkBehaviour
 
         if (string.IsNullOrWhiteSpace(novaCena))
         {
-            Debug.LogWarning("O nome da cena est· vazio!");
+            Debug.LogWarning("O nome da cena est√° vazio!");
             return false;
         }
 

@@ -101,7 +101,7 @@ public class UIManager : MonoBehaviour
         // ELEMENTOS
         // =====================================================
 
-        // Secund·rios
+        // Secund√°rios
         TextoInicio = root.Q<VisualElement>("TituloJogo");
         TextoInicio.pickingMode = PickingMode.Ignore;
 
@@ -186,7 +186,7 @@ public class UIManager : MonoBehaviour
 
 
         // =====================================================
-        // BOT’ES
+        // BOT√ïES
         // =====================================================
 
         jogar = root.Q<Button>("play");
@@ -236,10 +236,10 @@ public class UIManager : MonoBehaviour
         }
 
         // =====================================================
-        // EVENTOS DOS BOT’ES
+        // EVENTOS DOS BOT√ïES
         // =====================================================
 
-        //botıes menu
+        //bot√µes menu
         jogar?.RegisterCallback<ClickEvent>(AbrirCustom);
         options?.RegisterCallback<ClickEvent>(AbrirOptions);
         sair?.RegisterCallback<ClickEvent>(SairJogo);
@@ -248,12 +248,12 @@ public class UIManager : MonoBehaviour
         Config4?.RegisterCallback<ClickEvent>(AbrirMenu);
 
 
-        //botıes tela select
+        //bot√µes tela select
         partida?.RegisterCallback<ClickEvent>(IniciarPartidaRede);
         criar?.RegisterCallback<ClickEvent>(AbrirCustom);
 
 
-        //botıes tela custom 
+        //bot√µes tela custom 
         Lobby?.RegisterCallback<ClickEvent>(AbrirLobby);
         Create?.RegisterCallback<ClickEvent>(AbrirParty);
         createLobby?.RegisterCallback<ClickEvent>(CriarPartidaHost);
@@ -261,7 +261,7 @@ public class UIManager : MonoBehaviour
 
         inicio?.RegisterCallback<ClickEvent>(AbrirMenu);
 
-        //botıes telaCustomL
+        //bot√µes telaCustomL
         Iniciar?.RegisterCallback<ClickEvent>(IniciarPartidaRede);
         Conf?.RegisterCallback<ClickEvent>(AbrirConfig);
         Mapa?.RegisterCallback<ClickEvent>(AbrirMapa);
@@ -269,7 +269,7 @@ public class UIManager : MonoBehaviour
         
 
 
-        //botoıes saida
+        //boto√µes saida
         sair2?.RegisterCallback<ClickEvent>(VoltarTela);
         sair3?.RegisterCallback<ClickEvent>(VoltarTela);
         sair4?.RegisterCallback<ClickEvent>(VoltarTela);
@@ -284,7 +284,7 @@ public class UIManager : MonoBehaviour
 
 
         // =====================================================
-        // SOM DOS BOT’ES
+        // SOM DOS BOT√ïES
         // =====================================================
 
         jogar?.RegisterCallback<ClickEvent>(TocarSomBotao);
@@ -304,7 +304,7 @@ public class UIManager : MonoBehaviour
 
         inicio?.RegisterCallback<ClickEvent>(TocarSomBotao);
 
-        //botıes telaCustomL
+        //bot√µes telaCustomL
         Iniciar?.RegisterCallback<ClickEvent>(TocarSomBotao);
         Conf?.RegisterCallback<ClickEvent>(TocarSomBotao);
         Mapa?.RegisterCallback<ClickEvent>(TocarSomBotao);
@@ -321,7 +321,7 @@ public class UIManager : MonoBehaviour
         Close5.RegisterCallback<ClickEvent>(TocarSomBotao);
 
 
-        //botıes vitoria
+        //bot√µes vitoria
         menuVitoria?.RegisterCallback<ClickEvent>(TocarSomBotao);
         lobbyVitoria?.RegisterCallback<ClickEvent>(TocarSomBotao);
     }
@@ -334,7 +334,7 @@ public class UIManager : MonoBehaviour
     private void OnDisable()
     {
         // =====================================================
-        // REMOVER EVENTOS DOS BOT’ES
+        // REMOVER EVENTOS DOS BOT√ïES
         // =====================================================
 
 
@@ -356,7 +356,7 @@ public class UIManager : MonoBehaviour
 
         inicio?.UnregisterCallback<ClickEvent>(AbrirMenu);
 
-        //botıes telaCustomL
+        //bot√µes telaCustomL
         Iniciar?.UnregisterCallback<ClickEvent>(IniciarPartidaRede);
         Conf?.UnregisterCallback<ClickEvent>(AbrirConfig);
         Mapa?.UnregisterCallback<ClickEvent>(AbrirMapa);
@@ -372,13 +372,13 @@ public class UIManager : MonoBehaviour
         Close4.UnregisterCallback<ClickEvent>(VoltarConfig);
         Close5.UnregisterCallback<ClickEvent>(VoltarConfig);
 
-        //botıes vitoria
+        //bot√µes vitoria
         menuVitoria?.UnregisterCallback<ClickEvent>(VoltarMenuPrincipal);
         lobbyVitoria?.UnregisterCallback<ClickEvent>(VoltarParaLobby);
 
 
         // =====================================================
-        // REMOVER SOM DOS BOT’ES
+        // REMOVER SOM DOS BOT√ïES
         // =====================================================
 
         jogar?.UnregisterCallback<ClickEvent>(TocarSomBotao);
@@ -414,14 +414,14 @@ public class UIManager : MonoBehaviour
         Close5.UnregisterCallback<ClickEvent>(TocarSomBotao);
 
 
-        //botıes vitoria
+        //bot√µes vitoria
         menuVitoria?.UnregisterCallback<ClickEvent>(TocarSomBotao);
         lobbyVitoria?.UnregisterCallback<ClickEvent>(TocarSomBotao);
     }
 
 
     // =========================================================
-    // TRANSI«√O ENTRE TELAS
+    // TRANSI√á√ÉO ENTRE TELAS
     // =========================================================
 
     private void MostrarTela(VisualElement novaTela)
@@ -547,7 +547,7 @@ public class UIManager : MonoBehaviour
 
 
     // =========================================================
-    // NAVEGA«√O
+    // NAVEGA√á√ÉO
     // =========================================================
 
     private void AbrirInicio()
@@ -694,7 +694,7 @@ public class UIManager : MonoBehaviour
 
         if (sucesso)
         {
-            Debug.Log($"Mapa selecionado: Ìndice {indice}");
+            Debug.Log($"Mapa selecionado: √≠ndice {indice}");
 
             MostrarSubTela(telaPrincipal);
         }
@@ -940,22 +940,36 @@ public class UIManager : MonoBehaviour
 
     private void VoltarMenuPrincipal(ClickEvent evt)
     {
-        if (LobbyManager.Singleton != null)
-        {
-            LobbyManager.Singleton.VoltarAoMenuDesconectando();
-        }
-        else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
-        {
-            NetworkManager.Singleton.Shutdown();
-        }
-
         if (telaHUDVitoria != null) telaHUDVitoria.style.display = DisplayStyle.None;
         if (telaHUDPartida != null) telaHUDPartida.style.display = DisplayStyle.None;
         if (telaCustomL != null) telaCustomL.style.display = DisplayStyle.None;
 
-        telaAtual = null;
-        MostrarTela(telaMenu);
+        if (LobbyManager.Singleton != null)
+        {
+            LobbyManager.Singleton.VoltarAoMenuDesconectando();
+            return;
+        }
+
+        StartCoroutine(RotinaShutdownSemLobbyEMenu());
+    }
+
+    private System.Collections.IEnumerator RotinaShutdownSemLobbyEMenu()
+    {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            NetworkManager.Singleton.Shutdown();
+
+        while (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            yield return null;
+
+        yield return null;
+
+        if (NetworkManager.Singleton != null)
+            Destroy(NetworkManager.Singleton.gameObject);
+
+        UnityEngine.Cursor.lockState = CursorLockMode.None;
+        UnityEngine.Cursor.visible = true;
         SceneManager.LoadScene("MainMenu");
+        Destroy(gameObject);
     }
 
     private void VoltarParaLobby(ClickEvent evt)

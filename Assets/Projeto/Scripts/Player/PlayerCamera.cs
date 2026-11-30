@@ -10,12 +10,14 @@ public class PlayerCamera : NetworkBehaviour
     [SerializeField] private float sensitivity = 0.1f;
 
     private InputSystem_Actions controls;
+    private PlayerMovement movimento;
     private float yaw;
     private float pitch;
 
     private void Awake()
     {
         controls = new InputSystem_Actions();
+        movimento = GetComponent<PlayerMovement>();
     }
 
     public override void OnNetworkSpawn() => AplicarCamera();
@@ -24,14 +26,12 @@ public class PlayerCamera : NetworkBehaviour
 
     private void AplicarCamera()
     {
-        Debug.Log($"[CAMERA-{(IsServer ? "HOST" : "CLIENT")}] {name} | Owner={OwnerClientId} | " +
-                  $"Local={NetworkManager.Singleton.LocalClientId} | IsOwner={IsOwner} | " +
-                  $"vcam={(cinemachine != null)} | target={(cameraTarget != null)}", this);
+        bool ehIA = movimento != null && movimento.isAI.Value;
 
         if (cinemachine == null || cameraTarget == null)
             return;
 
-        if (IsOwner)
+        if (IsOwner && !ehIA)
         {
             cinemachine.gameObject.SetActive(true);
             cinemachine.Follow = cameraTarget;
@@ -53,7 +53,7 @@ public class PlayerCamera : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsOwner || cameraTarget == null)
+        if (!IsOwner || (movimento != null && movimento.isAI.Value) || cameraTarget == null)
             return;
 
         cameraTarget.position = transform.position + new Vector3(0f, 0f, 0f);
@@ -67,7 +67,7 @@ public class PlayerCamera : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         controls?.Disable();
-        if (IsOwner)
+        if (IsOwner && (movimento == null || !movimento.isAI.Value))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

@@ -679,6 +679,46 @@ PrefabInstance:
       propertyPath: GlobalObjectIdHash
       value: 1951956616
       objectReference: {fileID: 0}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: prefabsDoBem.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: prefabsDoMal.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: spritesDoBem.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: spritesDoMal.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: 'spritesDoBem.Array.data[0]'
+      value: 
+      objectReference: {fileID: 21300000, guid: f5f2bff9659f3e041a1f74543f081a00, type: 3}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: 'spritesDoBem.Array.data[1]'
+      value: 
+      objectReference: {fileID: 21300000, guid: 83515878c3a8423498f2f54b93bed7d7, type: 3}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: 'spritesDoBem.Array.data[2]'
+      value: 
+      objectReference: {fileID: 21300000, guid: d27b8da050d0eac4d834a4edaa921525, type: 3}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: 'spritesDoMal.Array.data[0]'
+      value: 
+      objectReference: {fileID: 21300000, guid: f5f2bff9659f3e041a1f74543f081a00, type: 3}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: 'spritesDoMal.Array.data[1]'
+      value: 
+      objectReference: {fileID: 21300000, guid: 83515878c3a8423498f2f54b93bed7d7, type: 3}
+    - target: {fileID: 1106822003823965045, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
+      propertyPath: 'spritesDoMal.Array.data[2]'
+      value: 
+      objectReference: {fileID: 21300000, guid: d27b8da050d0eac4d834a4edaa921525, type: 3}
     - target: {fileID: 4607048926617713112, guid: 3c027addf6a85a242a9663ca4bb90f73, type: 3}
       propertyPath: m_Name
       value: MainMenu

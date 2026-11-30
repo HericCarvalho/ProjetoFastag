@@ -65,7 +65,7 @@ public class PlayerPowerUps : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsOwner || Mouse.current == null)
+        if (!IsOwner || Mouse.current == null || (movimento != null && movimento.isAI.Value))
             return;
 
         if (Cursor.lockState != CursorLockMode.Locked)
@@ -136,5 +136,58 @@ public class PlayerPowerUps : NetworkBehaviour
         GameObject obj = Instantiate(prefabProjetilStun, origem, Quaternion.LookRotation(direcao));
         obj.GetComponent<ProjetilStun>().Configurar(direcao.normalized, NetworkObjectId);
         obj.GetComponent<NetworkObject>().Spawn();
+    }
+
+    public bool ServidorTemSlotLivre()
+    {
+        if (!IsServer)
+            return false;
+
+        return slot1.Value == (int)PowerUpTipo.Nenhum ||
+               (slot2Liberado.Value && slot2.Value == (int)PowerUpTipo.Nenhum);
+    }
+
+    public bool ServidorTemPowerUp(PowerUpTipo tipo)
+    {
+        if (!IsServer)
+            return false;
+
+        return slot1.Value == (int)tipo ||
+               (slot2Liberado.Value && slot2.Value == (int)tipo);
+    }
+
+    public bool ServidorConsumirPowerUp(PowerUpTipo tipo)
+    {
+        if (!IsServer)
+            return false;
+
+        if (slot1.Value == (int)tipo)
+        {
+            slot1.Value = (int)PowerUpTipo.Nenhum;
+            return true;
+        }
+
+        if (slot2Liberado.Value && slot2.Value == (int)tipo)
+        {
+            slot2.Value = (int)PowerUpTipo.Nenhum;
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool ServidorLancarStun(Vector3 origem, Vector3 direcao)
+    {
+        if (!IsServer || prefabProjetilStun == null)
+            return false;
+
+        if (!ServidorConsumirPowerUp(PowerUpTipo.Stun))
+            return false;
+
+        Vector3 dirNorm = direcao.sqrMagnitude > 0.001f ? direcao.normalized : transform.forward;
+        GameObject obj = Instantiate(prefabProjetilStun, origem, Quaternion.LookRotation(dirNorm));
+        obj.GetComponent<ProjetilStun>().Configurar(dirNorm, NetworkObjectId);
+        obj.GetComponent<NetworkObject>().Spawn();
+        return true;
     }
 }
