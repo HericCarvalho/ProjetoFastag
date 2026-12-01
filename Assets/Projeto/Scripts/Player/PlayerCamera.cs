@@ -20,13 +20,22 @@ public class PlayerCamera : NetworkBehaviour
         movimento = GetComponent<PlayerMovement>();
     }
 
-    public override void OnNetworkSpawn() => AplicarCamera();
+    public override void OnNetworkSpawn()
+    {
+        if (movimento != null)
+            movimento.isAI.OnValueChanged += AoMudarIsAI;
+
+        AplicarCamera();
+    }
+
     public override void OnGainedOwnership() => AplicarCamera();
     public override void OnLostOwnership() => AplicarCamera();
 
+    private void AoMudarIsAI(bool antigo, bool novo) => AplicarCamera();
+
     private void AplicarCamera()
     {
-        bool ehIA = movimento != null && movimento.isAI.Value;
+        bool ehIA = movimento != null && (movimento.isAI.Value || GetComponent<IAJogador>() != null);
 
         if (cinemachine == null || cameraTarget == null)
             return;
@@ -53,7 +62,7 @@ public class PlayerCamera : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsOwner || (movimento != null && movimento.isAI.Value) || cameraTarget == null)
+        if (!IsOwner || (movimento != null && (movimento.isAI.Value || GetComponent<IAJogador>() != null)) || cameraTarget == null)
             return;
 
         cameraTarget.position = transform.position + new Vector3(0f, 0f, 0f);
@@ -66,8 +75,11 @@ public class PlayerCamera : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        if (movimento != null)
+            movimento.isAI.OnValueChanged -= AoMudarIsAI;
+
         controls?.Disable();
-        if (IsOwner && (movimento == null || !movimento.isAI.Value))
+        if (IsOwner && (movimento == null || (!movimento.isAI.Value && GetComponent<IAJogador>() == null)))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

@@ -842,6 +842,129 @@ public class UIManager : MonoBehaviour
             SceneManager.LoadScene("LoadScene");
         }
     }
+    private VisualElement bannerTimeContainer;
+    private Coroutine rotinaBannerTime;
+
+    public void MostrarBannerTime(bool isPegador, Sprite spritePersonagem)
+    {
+        VisualElement root = GetComponent<UIDocument>()?.rootVisualElement;
+        if (root == null)
+            return;
+
+        if (rotinaBannerTime != null)
+            StopCoroutine(rotinaBannerTime);
+
+        rotinaBannerTime = StartCoroutine(RotinaBannerTime(root, isPegador, spritePersonagem));
+    }
+
+    private System.Collections.IEnumerator RotinaBannerTime(VisualElement root, bool isPegador, Sprite spritePersonagem)
+    {
+        if (bannerTimeContainer != null)
+            bannerTimeContainer.RemoveFromHierarchy();
+
+        VectorImage molduraSvg = Resources.Load<VectorImage>("BannerTimes/Times_MolduraDePerfil_Montado");
+
+        bannerTimeContainer = new VisualElement
+        {
+            name = "BannerTimePartida",
+            pickingMode = PickingMode.Ignore
+        };
+        bannerTimeContainer.style.position = Position.Absolute;
+        bannerTimeContainer.style.left = 0;
+        bannerTimeContainer.style.right = 0;
+        bannerTimeContainer.style.top = 0;
+        bannerTimeContainer.style.bottom = 0;
+        bannerTimeContainer.style.justifyContent = Justify.Center;
+        bannerTimeContainer.style.alignItems = Align.Center;
+        bannerTimeContainer.style.backgroundColor = new Color(0f, 0f, 0f, 0.45f);
+        bannerTimeContainer.style.opacity = 0f;
+
+        Label lblTitulo = new Label(isPegador ? "VOCÊ É PEGADOR!" : "VOCÊ É VÍTIMA!")
+        {
+            pickingMode = PickingMode.Ignore
+        };
+        lblTitulo.style.fontSize = 56;
+        lblTitulo.style.unityFontStyleAndWeight = FontStyle.Bold;
+        lblTitulo.style.color = isPegador ? new Color(1f, 0.25f, 0.25f) : new Color(0.25f, 0.95f, 0.55f);
+        lblTitulo.style.unityTextAlign = TextAnchor.MiddleCenter;
+        lblTitulo.style.marginBottom = 18;
+        lblTitulo.style.textShadow = new TextShadow
+        {
+            offset = new Vector2(0f, 3f),
+            blurRadius = 8f,
+            color = new Color(0f, 0f, 0f, 0.85f)
+        };
+
+        VisualElement moldura = new VisualElement { pickingMode = PickingMode.Ignore };
+        moldura.style.width = 340;
+        moldura.style.height = 340;
+        moldura.style.alignItems = Align.Center;
+        moldura.style.justifyContent = Justify.Center;
+        if (molduraSvg != null)
+        {
+            moldura.style.backgroundImage = new StyleBackground(molduraSvg);
+            moldura.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
+        }
+
+        if (spritePersonagem != null)
+        {
+            Image imgAvatar = new Image
+            {
+                sprite = spritePersonagem,
+                scaleMode = ScaleMode.ScaleToFit,
+                pickingMode = PickingMode.Ignore
+            };
+            imgAvatar.style.width = Length.Percent(74);
+            imgAvatar.style.height = Length.Percent(74);
+            moldura.Add(imgAvatar);
+        }
+
+        Label lblSub = new Label(isPegador ? "Capture todas as vítimas antes do tempo acabar!" : "Fuja dos pegadores e sobreviva até o fim!")
+        {
+            pickingMode = PickingMode.Ignore
+        };
+        lblSub.style.fontSize = 24;
+        lblSub.style.unityFontStyleAndWeight = FontStyle.Bold;
+        lblSub.style.color = Color.white;
+        lblSub.style.unityTextAlign = TextAnchor.MiddleCenter;
+        lblSub.style.marginTop = 18;
+        lblSub.style.textShadow = new TextShadow
+        {
+            offset = new Vector2(0f, 2f),
+            blurRadius = 6f,
+            color = new Color(0f, 0f, 0f, 0.85f)
+        };
+
+        bannerTimeContainer.Add(lblTitulo);
+        bannerTimeContainer.Add(moldura);
+        bannerTimeContainer.Add(lblSub);
+        root.Add(bannerTimeContainer);
+        bannerTimeContainer.BringToFront();
+
+        float tIn = 0f;
+        while (tIn < 0.4f)
+        {
+            tIn += Time.unscaledDeltaTime;
+            bannerTimeContainer.style.opacity = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tIn / 0.4f));
+            yield return null;
+        }
+        bannerTimeContainer.style.opacity = 1f;
+
+        yield return new WaitForSecondsRealtime(2.2f);
+
+        float tOut = 0f;
+        while (tOut < 0.6f)
+        {
+            tOut += Time.unscaledDeltaTime;
+            bannerTimeContainer.style.opacity = Mathf.SmoothStep(1f, 0f, Mathf.Clamp01(tOut / 0.6f));
+            yield return null;
+        }
+
+        bannerTimeContainer.RemoveFromHierarchy();
+        bannerTimeContainer = null;
+        rotinaBannerTime = null;
+    }
+
     public void AtivarHUDPartida()
     {
         if (telaHUDPartida != null)

@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class PowerUpPickup : NetworkBehaviour
 {
-    [Header("Configuração")]
+    [Header("ConfiguraÃ§Ã£o")]
     [SerializeField]private PowerUpTipo[] tiposPossiveis =
     {
         PowerUpTipo.DoubleJump,
@@ -12,7 +12,7 @@ public class PowerUpPickup : NetworkBehaviour
     };
     [SerializeField] private float tempoRespawn = 15f;
 
-    [Header("Aparência")]
+    [Header("AparÃªncia")]
     [SerializeField] private Material materialIndisponivel;
 
     private readonly NetworkVariable<bool> disponivel = new NetworkVariable<bool>(true);
@@ -58,7 +58,13 @@ public class PowerUpPickup : NetworkBehaviour
         disponivel.OnValueChanged -= AoMudarDisponivel;
     }
 
-    private void AoMudarDisponivel(bool antigo, bool novo) => AplicarEstado(novo);
+    private void AoMudarDisponivel(bool antigo, bool novo)
+    {
+        if (antigo && !novo)
+            EfeitosVisuaisJogador.SpawnarBurstColeta(transform.position);
+
+        AplicarEstado(novo);
+    }
 
     private void AplicarEstado(bool ativo)
     {

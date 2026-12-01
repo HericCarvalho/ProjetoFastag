@@ -663,17 +663,18 @@ public class LobbyManager : NetworkBehaviour
             try
             {
                 PlayerMovement movimento = instancia.GetComponent<PlayerMovement>();
+
+                if (slot.IsAI && instancia.GetComponent<IAJogador>() == null)
+                    instancia.AddComponent<IAJogador>();
+
+                networkObject.SpawnWithOwnership(slot.ClientId);
+
                 if (movimento != null)
                 {
                     movimento.isAI.Value = slot.IsAI;
                     movimento.isPegador.Value = slot.IsPegador;
                     movimento.foiCapturado.Value = false;
                 }
-
-                if (slot.IsAI && instancia.GetComponent<IAJogador>() == null)
-                    instancia.AddComponent<IAJogador>();
-
-                networkObject.SpawnWithOwnership(slot.ClientId);
 
                 Debug.Log($"[SPAWN] {instancia.name} netId={networkObject.NetworkObjectId} owner={networkObject.OwnerClientId} isAI={slot.IsAI}");
 
@@ -1168,7 +1169,23 @@ public class LobbyManager : NetworkBehaviour
     {
         UIManager ui = FindFirstObjectByType<UIManager>();
         if (ui != null)
+        {
             ui.AtivarHUDPartida();
+
+            if (NetworkManager.Singleton != null)
+            {
+                ulong meuId = NetworkManager.Singleton.LocalClientId;
+                foreach (DadosJogador slot in slotsJogadores)
+                {
+                    if (!slot.IsOccupied || slot.IsAI || slot.ClientId != meuId)
+                        continue;
+
+                    Sprite spriteLocal = ObterSpriteEquipe(slot.PersonagemIndex, slot.IsPegador);
+                    ui.MostrarBannerTime(slot.IsPegador, spriteLocal);
+                    break;
+                }
+            }
+        }
 
         AtualizarSpritesEquipesLocalmente();
     }

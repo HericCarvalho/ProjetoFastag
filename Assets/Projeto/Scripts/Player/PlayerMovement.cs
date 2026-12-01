@@ -65,18 +65,27 @@ public class PlayerMovement : NetworkBehaviour
     private Vector3 dashDirecao;
 
     private float tempoUltimoPulo;
+    private int indiceLayerBraco = -1;
+    private Coroutine rotinaLayerBraco;
 
     private void Awake()
     {
         controlador = GetComponent<CharacterController>();
         controles = new InputSystem_Actions();
         animator = GetComponentInChildren<Animator>();
+        if (animator != null)
+            indiceLayerBraco = animator.GetLayerIndex("BracoInteract");
         powerUps = GetComponent<PlayerPowerUps>();
+
+        if (GetComponent<EfeitosVisuaisJogador>() == null)
+            gameObject.AddComponent<EfeitosVisuaisJogador>();
     }
 
     public override void OnNetworkSpawn()
     {
-        if (!IsOwner || isAI.Value)
+        isAI.OnValueChanged += AoMudarIsAI;
+
+        if (!IsOwner || isAI.Value || GetComponent<IAJogador>() != null)
             return;
 
         controles.Enable();
@@ -84,9 +93,21 @@ public class PlayerMovement : NetworkBehaviour
         controles.Player.Interact.performed += Interagir;
     }
 
+    private void AoMudarIsAI(bool antigo, bool novo)
+    {
+        if (novo && controles != null)
+        {
+            controles.Player.Jump.performed -= Pular;
+            controles.Player.Interact.performed -= Interagir;
+            controles.Disable();
+        }
+    }
+
     public override void OnNetworkDespawn()
     {
-        if (IsOwner && !isAI.Value && controles != null)
+        isAI.OnValueChanged -= AoMudarIsAI;
+
+        if (IsOwner && !isAI.Value && GetComponent<IAJogador>() == null && controles != null)
         {
             controles.Player.Jump.performed -= Pular;
             controles.Player.Interact.performed -= Interagir;
@@ -138,6 +159,9 @@ public class PlayerMovement : NetworkBehaviour
     {
         if (!isPegador.Value || foiCapturado.Value || atordoado.Value)
             return;
+
+        DispararAnimacaoInteragirLocal();
+        TocarAnimacaoInteragirServerRpc();
 
         Transform camTransform = ObterTransformCamera();
         if (camTransform == null)
@@ -294,7 +318,47 @@ public class PlayerMovement : NetworkBehaviour
         if (Vector3.Distance(transform.position, alvo.transform.position) > distanciaCaptura)
             return;
 
+        TocarAnimacaoInteragirClientRpc();
         alvo.Morrer();
+    }
+
+    [Rpc(SendTo.Server)]
+    private void TocarAnimacaoInteragirServerRpc()
+    {
+        TocarAnimacaoInteragirClientRpc();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void TocarAnimacaoInteragirClientRpc()
+    {
+        if (IsOwner && !isAI.Value)
+            return;
+
+        DispararAnimacaoInteragirLocal();
+    }
+
+    private void DispararAnimacaoInteragirLocal()
+    {
+        if (animator == null)
+            return;
+
+        if (indiceLayerBraco > 0)
+        {
+            if (rotinaLayerBraco != null)
+                StopCoroutine(rotinaLayerBraco);
+            rotinaLayerBraco = StartCoroutine(RotinaPesoLayerBraco());
+        }
+
+        animator.SetTrigger("Interact");
+    }
+
+    private IEnumerator RotinaPesoLayerBraco()
+    {
+        animator.SetLayerWeight(indiceLayerBraco, 1f);
+        yield return new WaitForSeconds(0.55f);
+        if (animator != null && indiceLayerBraco > 0)
+            animator.SetLayerWeight(indiceLayerBraco, 0f);
+        rotinaLayerBraco = null;
     }
 
     public void AtualizarAnimacaoVelocidade(float speed)

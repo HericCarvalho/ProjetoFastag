@@ -18,6 +18,7 @@ public class AberturaVideo : MonoBehaviour
     [SerializeField] private bool permitirPular = true;
 
     private VideoPlayer videoPlayer;
+    private AudioSource audioSource;
     private RenderTexture renderTexture;
     private VisualElement overlayRoot;
     private Image imagemVideo;
@@ -190,12 +191,17 @@ public class AberturaVideo : MonoBehaviour
 
     private void ConfigurarVideoPlayer(VideoClip clipParaUsar, string urlFallback)
     {
+        audioSource = gameObject.AddComponent<AudioSource>();
+        audioSource.playOnAwake = false;
+
         videoPlayer = gameObject.AddComponent<VideoPlayer>();
         videoPlayer.playOnAwake = false;
         videoPlayer.isLooping = false;
         videoPlayer.renderMode = VideoRenderMode.RenderTexture;
         videoPlayer.targetTexture = renderTexture;
-        videoPlayer.audioOutputMode = VideoAudioOutputMode.Direct;
+        videoPlayer.audioOutputMode = VideoAudioOutputMode.AudioSource;
+        videoPlayer.EnableAudioTrack(0, true);
+        videoPlayer.SetTargetAudioSource(0, audioSource);
 
         if (clipParaUsar != null)
         {
@@ -259,6 +265,13 @@ public class AberturaVideo : MonoBehaviour
             videoPlayer.Stop();
             Destroy(videoPlayer);
             videoPlayer = null;
+        }
+
+        if (audioSource != null)
+        {
+            audioSource.Stop();
+            Destroy(audioSource);
+            audioSource = null;
         }
 
         if (overlayRoot != null)
