@@ -71,6 +71,10 @@ public class UIManager : MonoBehaviour
     private Button Selecionar2;
 
     private int indiceMapaExibido = 0;
+    private ushort portaLobbyAtual = 7777;
+    private Label lblPortaLobby;
+    private Label lblStatusConexao;
+    private bool conectandoComoCliente;
     
 
     [SerializeField] private SoundData clickSound;
@@ -209,6 +213,11 @@ public class UIManager : MonoBehaviour
         Create = root.Q<Button>("create");
         createLobby = root.Q<Button>("createLobby");
         Entrar = root.Q<Button>("enter");
+        inputIP?.RegisterValueChangedCallback(AoAlterarDadosConexao);
+        inputPorta?.RegisterValueChangedCallback(AoAlterarDadosConexao);
+        ConfigurarStatusConexao(root);
+        AtualizarEstadoBotaoEntrar();
+        ConfigurarPainelInfoRedeLobby();
         Iniciar = root.Q<Button>("iniciar");
         Conf = root.Q<Button>("conf");
         Mapa = root.Q<Button>("mapas");
@@ -360,6 +369,8 @@ public class UIManager : MonoBehaviour
         Create?.UnregisterCallback<ClickEvent>(AbrirParty);
         createLobby?.UnregisterCallback<ClickEvent>(CriarPartidaHost);
         Entrar?.UnregisterCallback<ClickEvent>(ConectarComoCliente);
+        inputIP?.UnregisterValueChangedCallback(AoAlterarDadosConexao);
+        inputPorta?.UnregisterValueChangedCallback(AoAlterarDadosConexao);
 
         inicio?.UnregisterCallback<ClickEvent>(AbrirMenu);
 
@@ -738,11 +749,87 @@ public class UIManager : MonoBehaviour
     {
         if (NetworkManager.Singleton != null)
         {
+            portaLobbyAtual = (ushort)Random.Range(7777, 10000);
+
+            UnityTransport transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+            if (transport != null)
+                transport.SetConnectionData("127.0.0.1", portaLobbyAtual, "0.0.0.0");
+
+            AtualizarTextoPortaLobby();
             NetworkManager.Singleton.StartHost();
         }
 
         AbrirCustomL(evt);
-    
+    }
+
+    private void ConfigurarPainelInfoRedeLobby()
+    {
+        if (telaConfig == null)
+            return;
+
+        VisualElement painelExistente = telaConfig.Q<VisualElement>("PainelInfoRedeLobby");
+        if (painelExistente != null)
+        {
+            lblPortaLobby = painelExistente.Q<Label>("LblPortaLobby");
+            AtualizarTextoPortaLobby();
+            return;
+        }
+
+        VisualElement container = new VisualElement
+        {
+            name = "PainelInfoRedeLobby"
+        };
+        container.style.width = Length.Percent(82);
+        container.style.marginTop = 40;
+        container.style.paddingTop = 24;
+        container.style.paddingBottom = 24;
+        container.style.paddingLeft = 28;
+        container.style.paddingRight = 28;
+        container.style.backgroundColor = new Color(0f, 0f, 0f, 0.72f);
+        container.style.borderTopLeftRadius = 14;
+        container.style.borderTopRightRadius = 14;
+        container.style.borderBottomLeftRadius = 14;
+        container.style.borderBottomRightRadius = 14;
+        container.style.alignItems = Align.Center;
+
+        lblPortaLobby = new Label
+        {
+            name = "LblPortaLobby",
+            text = $"Porta da Sala: {portaLobbyAtual}"
+        };
+        lblPortaLobby.style.fontSize = 34;
+        lblPortaLobby.style.unityFontStyleAndWeight = FontStyle.Bold;
+        lblPortaLobby.style.color = new Color(1f, 0.85f, 0.25f, 1f);
+        lblPortaLobby.style.unityTextAlign = TextAnchor.MiddleCenter;
+        lblPortaLobby.style.marginBottom = 18;
+
+        Label lblExplicacao = new Label
+        {
+            name = "LblExplicacaoIP",
+            text =
+                "Como descobrir seu IP para entrar na sala:\n\n" +
+                "• Mesma rede (Wi-Fi / LAN) ou Radmin / Hamachi:\n" +
+                "  Abra o Prompt de Comando (cmd), digite 'ipconfig' e copie o 'Endereço IPv4'\n" +
+                "  (ou copie o IP exibido no Radmin/Hamachi).\n\n" +
+                "• Pela Internet (fora de casa):\n" +
+                "  Pesquise 'meu ip' no navegador (IPv4 público) e libere a porta acima (UDP)\n" +
+                "  nas configurações do roteador (Port Forwarding).\n\n" +
+                "• Para entrar, o jogador deve informar esse IP e a Porta acima."
+        };
+        lblExplicacao.style.fontSize = 20;
+        lblExplicacao.style.color = Color.white;
+        lblExplicacao.style.unityTextAlign = TextAnchor.UpperLeft;
+        lblExplicacao.style.whiteSpace = WhiteSpace.Normal;
+
+        container.Add(lblPortaLobby);
+        container.Add(lblExplicacao);
+        telaConfig.Add(container);
+    }
+
+    private void AtualizarTextoPortaLobby()
+    {
+        if (lblPortaLobby != null)
+            lblPortaLobby.text = $"Porta da Sala: {portaLobbyAtual}";
     }
     private void IniciarPartidaRede(ClickEvent evt)
     {
@@ -865,12 +952,25 @@ public class UIManager : MonoBehaviour
         if (telaHUDPartida != null)
             telaHUDPartida.style.display = DisplayStyle.None;
 
+        if (telaHUDVitoria != null)
+            telaHUDVitoria.style.display = DisplayStyle.None;
+
+        Label lblFim = root.Q<Label>("Fim");
+        if (lblFim != null)
+            lblFim.style.color = Color.white;
+
         if (lblVencedor != null)
+        {
             lblVencedor.text = $"Vencedor: {vencedor}";
+            lblVencedor.style.color = Color.white;
+        }
 
         Label lblPlacar = root.Q<Label>("TextoPlacarFinal");
         if (lblPlacar != null)
+        {
             lblPlacar.text = $"{mal} / {bem}";
+            lblPlacar.style.color = Color.white;
+        }
 
         UnityEngine.Cursor.lockState = CursorLockMode.None;
         UnityEngine.Cursor.visible = true;
@@ -879,48 +979,165 @@ public class UIManager : MonoBehaviour
         if (player == null)
             player = gameObject.AddComponent<AberturaVideo>();
 
-        player.ReproduzirVideo(root, videoVitoria, "Vitoria.mp4", () =>
+        player.ReproduzirVideo(
+            root,
+            videoVitoria,
+            "Vitoria.mp4",
+            () =>
+            {
+                if (telaHUDVitoria != null)
+                    telaHUDVitoria.style.display = DisplayStyle.Flex;
+            },
+            elementoPorCima: telaHUDVitoria,
+            manterUltimoFrame: true);
+    }
+
+    private void ConfigurarStatusConexao(VisualElement root)
+    {
+        VisualElement enterLobby = root.Q<VisualElement>("enterLobby");
+        if (enterLobby == null)
+            return;
+
+        lblStatusConexao = enterLobby.Q<Label>("LblStatusConexao");
+        if (lblStatusConexao != null)
+            return;
+
+        lblStatusConexao = new Label { name = "LblStatusConexao" };
+        lblStatusConexao.style.position = Position.Absolute;
+        lblStatusConexao.style.bottom = 45;
+        lblStatusConexao.style.alignSelf = Align.Center;
+        lblStatusConexao.style.paddingTop = 10;
+        lblStatusConexao.style.paddingBottom = 10;
+        lblStatusConexao.style.paddingLeft = 22;
+        lblStatusConexao.style.paddingRight = 22;
+        lblStatusConexao.style.backgroundColor = new Color(0f, 0f, 0f, 0.78f);
+        lblStatusConexao.style.borderTopLeftRadius = 10;
+        lblStatusConexao.style.borderTopRightRadius = 10;
+        lblStatusConexao.style.borderBottomLeftRadius = 10;
+        lblStatusConexao.style.borderBottomRightRadius = 10;
+        lblStatusConexao.style.fontSize = 24;
+        lblStatusConexao.style.unityFontStyleAndWeight = FontStyle.Bold;
+        lblStatusConexao.style.unityTextAlign = TextAnchor.MiddleCenter;
+        lblStatusConexao.style.display = DisplayStyle.None;
+        enterLobby.Add(lblStatusConexao);
+    }
+
+    private void AoAlterarDadosConexao(ChangeEvent<string> evt)
+    {
+        ExibirStatusConexao(null, Color.white);
+        AtualizarEstadoBotaoEntrar();
+    }
+
+    private bool DadosConexaoValidos(out string ip, out ushort porta)
+    {
+        ip = inputIP != null ? inputIP.value?.Trim() : string.Empty;
+        string portaStr = inputPorta != null ? inputPorta.value?.Trim() : string.Empty;
+        porta = 0;
+
+        if (string.IsNullOrEmpty(ip))
+            return false;
+
+        bool ipValido = ip.Equals("localhost", System.StringComparison.OrdinalIgnoreCase) ||
+                        System.Net.IPAddress.TryParse(ip, out _);
+        if (!ipValido)
+            return false;
+
+        if (!ushort.TryParse(portaStr, out porta) || porta == 0)
+            return false;
+
+        return true;
+    }
+
+    private void AtualizarEstadoBotaoEntrar()
+    {
+        if (Entrar == null)
+            return;
+
+        bool habilitar = !conectandoComoCliente && DadosConexaoValidos(out _, out _);
+        Entrar.SetEnabled(habilitar);
+        Entrar.style.opacity = habilitar ? 1f : 0.5f;
+    }
+
+    private void ExibirStatusConexao(string mensagem, Color cor)
+    {
+        if (lblStatusConexao == null)
+            return;
+
+        if (string.IsNullOrEmpty(mensagem))
         {
-            if (telaHUDVitoria != null)
-                telaHUDVitoria.style.display = DisplayStyle.Flex;
-        });
+            lblStatusConexao.text = string.Empty;
+            lblStatusConexao.style.display = DisplayStyle.None;
+            return;
+        }
+
+        lblStatusConexao.text = mensagem;
+        lblStatusConexao.style.color = cor;
+        lblStatusConexao.style.display = DisplayStyle.Flex;
     }
 
     private void ConectarComoCliente(ClickEvent evt)
     {
-        if (NetworkManager.Singleton == null)
-        {
+        if (conectandoComoCliente || (Entrar != null && !Entrar.enabledSelf))
             return;
-        }
 
-        string enderecoIP = (inputIP != null && !string.IsNullOrEmpty(inputIP.value)) ? inputIP.value : "127.0.0.1";
-
-        ushort porta = 7777;
-        if (inputPorta != null && !string.IsNullOrEmpty(inputPorta.value))
-        {
-            if (ushort.TryParse(inputPorta.value, out ushort portaConvertida))
-            {
-                porta = portaConvertida;
-            }
-        }
+        if (NetworkManager.Singleton == null || !DadosConexaoValidos(out string enderecoIP, out ushort porta))
+            return;
 
         UnityTransport transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
-        if (transport != null)
-        {
-            transport.SetConnectionData(enderecoIP, porta);
-        }
-        else
-        {
+        if (transport == null)
             return;
+
+        if (enderecoIP.Equals("localhost", System.StringComparison.OrdinalIgnoreCase))
+            enderecoIP = "127.0.0.1";
+
+        transport.SetConnectionData(enderecoIP, porta);
+        StartCoroutine(RotinaConectarCliente(evt));
+    }
+
+    private System.Collections.IEnumerator RotinaConectarCliente(ClickEvent evt)
+    {
+        conectandoComoCliente = true;
+        AtualizarEstadoBotaoEntrar();
+        ExibirStatusConexao("Conectando à sala...", new Color(1f, 0.9f, 0.4f));
+
+        if (!NetworkManager.Singleton.StartClient())
+        {
+            conectandoComoCliente = false;
+            ExibirStatusConexao("Nenhuma sala encontrada nesse IP e Porta.", new Color(1f, 0.35f, 0.35f));
+            AtualizarEstadoBotaoEntrar();
+            yield break;
         }
 
-        if (NetworkManager.Singleton.StartClient())
+        float tempoRestante = 4.0f;
+        while (tempoRestante > 0f &&
+               NetworkManager.Singleton != null &&
+               NetworkManager.Singleton.IsClient &&
+               !NetworkManager.Singleton.IsConnectedClient)
         {
-            AbrirCustomL(evt);
+            tempoRestante -= Time.unscaledDeltaTime;
+            yield return null;
         }
+
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient)
+        {
+            conectandoComoCliente = false;
+            ExibirStatusConexao(null, Color.white);
+            AtualizarEstadoBotaoEntrar();
+            AbrirCustomL(evt);
+            yield break;
+        }
+
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            NetworkManager.Singleton.Shutdown();
+
+        conectandoComoCliente = false;
+        ExibirStatusConexao("Nenhuma sala encontrada nesse IP e Porta.", new Color(1f, 0.35f, 0.35f));
+        AtualizarEstadoBotaoEntrar();
     }
     public void ExibirLobby()
     {
+        GetComponent<AberturaVideo>()?.PararVideo();
+
         VisualElement[] esconder =
         {
         telaInicial, telaMenu, telaSelect, telaOptions, telaCustom,
@@ -950,6 +1167,8 @@ public class UIManager : MonoBehaviour
 
     private void VoltarMenuPrincipal(ClickEvent evt)
     {
+        GetComponent<AberturaVideo>()?.PararVideo();
+
         if (telaHUDVitoria != null) telaHUDVitoria.style.display = DisplayStyle.None;
         if (telaHUDPartida != null) telaHUDPartida.style.display = DisplayStyle.None;
         if (telaCustomL != null) telaCustomL.style.display = DisplayStyle.None;

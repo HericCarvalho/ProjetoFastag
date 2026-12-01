@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 using UnityEngine.Video;
 
 /// <summary>
-/// Reproduz o vídeo de abertura uma vez ao iniciar o jogo e faz fade-out suave para o menu.
+/// Reproduz vídeos de abertura e vitória em tela cheia com fade-out suave para a UI.
 /// </summary>
 public class AberturaVideo : MonoBehaviour
 {
@@ -38,7 +38,9 @@ public class AberturaVideo : MonoBehaviour
         VisualElement uiRoot,
         VideoClip clipOpcional,
         string arquivoStreaming,
-        System.Action aoFinalizar)
+        System.Action aoFinalizar,
+        VisualElement elementoPorCima = null,
+        bool manterUltimoFrame = false)
     {
         if (uiRoot == null)
         {
@@ -58,25 +60,40 @@ public class AberturaVideo : MonoBehaviour
             return;
         }
 
+        PararVideo();
+
+        rotinaAtual = StartCoroutine(RotinaReproduzirAbertura(
+            uiRoot,
+            clipParaUsar,
+            temClip ? null : caminhoStreaming,
+            aoFinalizar,
+            elementoPorCima,
+            manterUltimoFrame));
+    }
+
+    public void PararVideo()
+    {
         if (rotinaAtual != null)
         {
             StopCoroutine(rotinaAtual);
-            LimparRecursos();
+            rotinaAtual = null;
         }
 
-        rotinaAtual = StartCoroutine(RotinaReproduzirAbertura(uiRoot, clipParaUsar, temClip ? null : caminhoStreaming, aoFinalizar));
+        LimparRecursos();
     }
 
     private IEnumerator RotinaReproduzirAbertura(
         VisualElement uiRoot,
         VideoClip clipParaUsar,
         string urlFallback,
-        System.Action aoFinalizar)
+        System.Action aoFinalizar,
+        VisualElement elementoPorCima,
+        bool manterUltimoFrame)
     {
         encerrando = false;
         videoTerminou = false;
 
-        CriarOverlayUI(uiRoot);
+        CriarOverlayUI(uiRoot, elementoPorCima);
         ConfigurarVideoPlayer(clipParaUsar, urlFallback);
 
         videoPlayer.Prepare();
@@ -103,25 +120,39 @@ public class AberturaVideo : MonoBehaviour
             tempoDecorrido += Time.unscaledDeltaTime;
 
             if (permitirPular && tempoDecorrido > 0.5f && UsuarioPediuParaPular())
+            {
+                if (manterUltimoFrame && videoPlayer.frameCount > 0)
+                    videoPlayer.frame = (long)videoPlayer.frameCount - 1;
                 break;
+            }
 
             yield return null;
         }
 
         encerrando = true;
         aoFinalizar?.Invoke();
+
+        if (manterUltimoFrame)
+        {
+            if (videoPlayer != null)
+                videoPlayer.Pause();
+
+            rotinaAtual = null;
+            yield break;
+        }
+
         yield return StartCoroutine(FazerFadeOut());
 
         LimparRecursos();
         rotinaAtual = null;
     }
 
-    private void CriarOverlayUI(VisualElement uiRoot)
+    private void CriarOverlayUI(VisualElement uiRoot, VisualElement elementoPorCima)
     {
         overlayRoot = new VisualElement
         {
             name = "AberturaVideoOverlay",
-            pickingMode = PickingMode.Position
+            pickingMode = elementoPorCima != null ? PickingMode.Ignore : PickingMode.Position
         };
         overlayRoot.style.position = Position.Absolute;
         overlayRoot.style.left = 0;
@@ -140,14 +171,21 @@ public class AberturaVideo : MonoBehaviour
         imagemVideo = new Image
         {
             image = renderTexture,
-            scaleMode = ScaleMode.ScaleToFit
+            scaleMode = ScaleMode.ScaleToFit,
+            pickingMode = PickingMode.Ignore
         };
         imagemVideo.style.width = Length.Percent(100);
         imagemVideo.style.height = Length.Percent(100);
 
         overlayRoot.Add(imagemVideo);
-        uiRoot.Add(overlayRoot);
-        overlayRoot.BringToFront();
+
+        if (elementoPorCima != null)
+            uiRoot.Insert(0, overlayRoot);
+        else
+        {
+            uiRoot.Add(overlayRoot);
+            overlayRoot.BringToFront();
+        }
     }
 
     private void ConfigurarVideoPlayer(VideoClip clipParaUsar, string urlFallback)

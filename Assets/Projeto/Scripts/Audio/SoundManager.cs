@@ -36,10 +36,16 @@ namespace AudioSystem {
         }
 
         public SoundEmitter Get() {
+            if (soundEmitterPool == null)
+                InitializePool();
+
             return soundEmitterPool.Get();
         }
 
         public void ReturnToPool(SoundEmitter soundEmitter) {
+            if (soundEmitterPool == null)
+                InitializePool();
+
             soundEmitterPool.Release(soundEmitter);
         }
 
